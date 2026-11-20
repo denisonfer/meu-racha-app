@@ -73,7 +73,7 @@ create function pg_temp.pro(p uuid, p_until timestamptz) returns void
 language sql as $$
   insert into public.subscription (
     profile_id, expires_at, product_id, store, is_trial, will_renew, is_sandbox, sync_source
-  ) values (p, p_until, 'pro:mensal', 'PLAY_STORE', false, true, true, 'app')
+  ) values (p, p_until, 'pro', 'PLAY_STORE', false, true, true, 'app')
   on conflict (profile_id) do update set expires_at = excluded.expires_at
 $$;
 

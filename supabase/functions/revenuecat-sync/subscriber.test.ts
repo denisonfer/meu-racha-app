@@ -28,7 +28,7 @@ describe("toSubscriptionWrite", () => {
     const r = row(trial);
     expect(r.is_trial).toBe(true);
     expect(r.will_renew).toBe(true);
-    expect(r.product_id).toBe("pro:mensal");
+    expect(r.product_id).toBe("pro");
     expect(r.store).toBe("play_store");
   });
   test("active", () => {
@@ -42,7 +42,7 @@ describe("toSubscriptionWrite", () => {
     const r = row(cancelled);
     expect(r.will_renew).toBe(false);
     expect(r.expires_at).toBe(
-      cancelled.subscriber.subscriptions["pro:mensal"].expires_date
+      cancelled.subscriber.subscriptions["pro"].expires_date
     );
   });
   test("grace", () => {
@@ -59,14 +59,14 @@ describe("toSubscriptionWrite", () => {
   });
   test("reembolso com direito ainda no futuro: o direito decide", () => {
     const future = structuredClone(refunded);
-    const sub = future.subscriber.subscriptions["pro:mensal"];
+    const sub = future.subscriber.subscriptions["pro"];
     sub.expires_date = "2026-12-13T12:00:00Z";
     future.subscriber.entitlements.pro.expires_date = sub.expires_date;
     expect(toSubscriptionWrite(future, now, true).kind).toBe("upsert");
   });
   test("carência antes do expires_date: vale o maior", () => {
     const g = structuredClone(grace);
-    const sub = g.subscriber.subscriptions["pro:mensal"];
+    const sub = g.subscriber.subscriptions["pro"];
     sub.expires_date = "2026-12-13T12:00:00Z";
     expect(row(g).expires_at).toBe("2026-12-13T12:00:00Z");
     expect(row(g).will_renew).toBe(true);

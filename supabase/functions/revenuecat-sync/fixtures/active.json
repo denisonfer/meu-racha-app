@@ -6,8 +6,9 @@
       "pro": {
         "expires_date": "2026-12-13T12:00:00Z",
         "grace_period_expires_date": null,
-        "product_identifier": "pro:mensal",
-        "purchase_date": "2026-11-13T11:00:00Z"
+        "product_identifier": "pro",
+        "purchase_date": "2026-11-13T11:00:00Z",
+        "product_plan_identifier": "mensal"
       }
     },
     "first_seen": "2026-10-13T12:00:00Z",
@@ -16,7 +17,7 @@
     "non_subscriptions": {},
     "original_app_user_id": "00000000-0000-4000-8000-000000000000",
     "subscriptions": {
-      "pro:mensal": {
+      "pro": {
         "auto_resume_date": null,
         "billing_issues_detected_at": null,
         "expires_date": "2026-12-13T12:00:00Z",
@@ -29,7 +30,8 @@
         "refunded_at": null,
         "store": "play_store",
         "store_transaction_id": "GPA.0000-0000-0000-00000",
-        "unsubscribe_detected_at": null
+        "unsubscribe_detected_at": null,
+        "product_plan_identifier": "mensal"
       }
     }
   }
