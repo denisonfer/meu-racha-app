@@ -47,7 +47,8 @@ export function eventProfileIds(event: {
 export function toSubscriptionWrite(
   response: unknown,
   now: Date,
-  hasRow: boolean
+  hasRow: boolean,
+  allowSandbox: boolean
 ): TWrite {
   const gone: TWrite = hasRow ? { kind: "expire" } : { kind: "none" };
   const subscriber = isRecord(response) ? response.subscriber : null;
@@ -62,6 +63,8 @@ export function toSubscriptionWrite(
   const sub =
     productId && isRecord(subscriptions) ? subscriptions[productId] : null;
   if (!productId || !isRecord(sub)) return gone;
+  // Compra de teste só vale no Homolog e no local; na produção não dá direito.
+  if (sub.is_sandbox === true && !allowSandbox) return gone;
 
   const expires = str(sub.expires_date);
   const graceDate = str(sub.grace_period_expires_date);

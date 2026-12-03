@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   ACTION_FAILED,
+  nudgeErrorMessage,
   adminLimitHint,
   planOwnerOver,
   TRANSFER_PLAN_LIMIT,
@@ -276,6 +277,14 @@ describe("textos do plano", () => {
     expect(adminLimitHint(2)).toBe("Até 2 admins no plano grátis.");
     expect(TRANSFER_PLAN_LIMIT("Ana")).toBe(
       "Ana já é dono de outro racha e não tem o Pro. No plano grátis, cada pessoa é dona de um racha só."
+    );
+  });
+});
+
+describe("nudgeErrorMessage", () => {
+  test("event_not_upcoming usa a frase de event_started", () => {
+    expect(nudgeErrorMessage("event_not_upcoming")).toBe(
+      nudgeErrorMessage("event_started")
     );
   });
 });

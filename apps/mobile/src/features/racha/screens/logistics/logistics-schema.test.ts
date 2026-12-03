@@ -14,7 +14,11 @@ import {
   WEEKDAY_REQUIRED,
   spotLimitTooSmall,
 } from "../../utils/racha-messages";
-import { buildLogisticsSchema, TLogisticsForm } from "./logistics-schema";
+import {
+  buildLogisticsSchema,
+  isSameLogistics,
+  TLogisticsForm,
+} from "./logistics-schema";
 
 const valid: TLogisticsForm = {
   place: "A definir",
@@ -27,6 +31,7 @@ const valid: TLogisticsForm = {
   monthlyPrice: null,
   spotLimit: null,
   payerTarget: null,
+  reminderHours: "24",
 };
 
 const messages = (outfieldPerTeam: number, patch: Partial<TLogisticsForm>) => {
@@ -174,5 +179,30 @@ describe("vagas", () => {
 
   test("32768 estoura o smallint", () => {
     expect(messages(5, { spotLimit: 32768 })).toContain(SPOT_LIMIT_TOO_BIG);
+  });
+});
+
+describe("lembrete de presença", () => {
+  test("os quatro valores passam", () => {
+    for (const reminderHours of ["12", "24", "48", "all"] as const) {
+      expect(passes(5, { reminderHours })).toBe(true);
+    }
+  });
+
+  test("6 é recusado", () => {
+    const result = buildLogisticsSchema(5).safeParse({
+      ...valid,
+      reminderHours: "6",
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("isSameLogistics", () => {
+  test("estados que só diferem no horário do lembrete não são iguais", () => {
+    expect(isSameLogistics(valid, { ...valid, reminderHours: "all" })).toBe(
+      false
+    );
+    expect(isSameLogistics(valid, { ...valid })).toBe(true);
   });
 });

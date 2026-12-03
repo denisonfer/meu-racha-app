@@ -14,6 +14,7 @@ import {
   SPOT_LIMIT_HINT,
 } from "../../utils/racha-messages";
 import { AmountField } from "./amount-field";
+import { ReminderHoursField } from "./reminder-hours-field";
 import { useLogisticsForm } from "./use-logistics-screen";
 
 const WEEKDAYS = [
@@ -42,6 +43,7 @@ export const LogisticsForm = ({
     failureMessage,
     pixField,
     holderField,
+    reminderField,
     setPlace,
     selectWeekday,
     setHour,
@@ -117,6 +119,8 @@ export const LogisticsForm = ({
             </Text>
           ) : null}
         </View>
+
+        <ReminderHoursField {...reminderField} isDisabled={isSaving} />
 
         <OptionalNumberField
           label="Idade mínima"

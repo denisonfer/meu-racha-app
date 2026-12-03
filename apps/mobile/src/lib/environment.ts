@@ -1,6 +1,7 @@
 import { reloadAppAsync } from "expo";
 import * as SecureStore from "expo-secure-store";
 import {
+  optionalRevenuecatKey,
   resolveEnvironment,
   type TEnvironmentName,
   type TSupabaseConfig,
@@ -29,6 +30,7 @@ const resolved = resolveEnvironment(
   {
     url: process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
     anonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "",
+    ...optionalRevenuecatKey(process.env.EXPO_PUBLIC_REVENUECAT_KEY),
   },
   __DEV__
 );

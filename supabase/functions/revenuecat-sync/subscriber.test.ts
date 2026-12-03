@@ -17,7 +17,7 @@ import none from "./fixtures/none.json";
 const now = new Date("2026-11-13T12:00:00Z");
 
 function row(response: unknown) {
-  const write = toSubscriptionWrite(response, now, true);
+  const write = toSubscriptionWrite(response, now, true, true);
   if (write.kind !== "upsert")
     throw new Error(`esperava upsert: ${write.kind}`);
   return write.row;
@@ -52,8 +52,10 @@ describe("toSubscriptionWrite", () => {
     expect(r.will_renew).toBe(true);
   });
   test("expired e refunded expiram a linha", () => {
-    expect(toSubscriptionWrite(expired, now, true)).toEqual({ kind: "expire" });
-    expect(toSubscriptionWrite(refunded, now, true)).toEqual({
+    expect(toSubscriptionWrite(expired, now, true, true)).toEqual({
+      kind: "expire",
+    });
+    expect(toSubscriptionWrite(refunded, now, true, true)).toEqual({
       kind: "expire",
     });
   });
@@ -62,7 +64,7 @@ describe("toSubscriptionWrite", () => {
     const sub = future.subscriber.subscriptions["pro"];
     sub.expires_date = "2026-12-13T12:00:00Z";
     future.subscriber.entitlements.pro.expires_date = sub.expires_date;
-    expect(toSubscriptionWrite(future, now, true).kind).toBe("upsert");
+    expect(toSubscriptionWrite(future, now, true, true).kind).toBe("upsert");
   });
   test("carência antes do expires_date: vale o maior", () => {
     const g = structuredClone(grace);
@@ -71,13 +73,40 @@ describe("toSubscriptionWrite", () => {
     expect(row(g).expires_at).toBe("2026-12-13T12:00:00Z");
     expect(row(g).will_renew).toBe(true);
   });
+  test("compra de teste sem direito quando allowSandbox é falso", () => {
+    const sandbox = structuredClone(active);
+    sandbox.subscriber.subscriptions["pro"].is_sandbox = true;
+    expect(toSubscriptionWrite(sandbox, now, true, false)).toEqual({
+      kind: "expire",
+    });
+    expect(toSubscriptionWrite(sandbox, now, false, false)).toEqual({
+      kind: "none",
+    });
+  });
+  test("compra de teste com direito quando allowSandbox é verdadeiro", () => {
+    const sandbox = structuredClone(active);
+    sandbox.subscriber.subscriptions["pro"].is_sandbox = true;
+    const write = toSubscriptionWrite(sandbox, now, true, true);
+    expect(write.kind).toBe("upsert");
+    expect(row(sandbox).is_sandbox).toBe(true);
+  });
+  test("compra real dá direito nos dois casos", () => {
+    expect(toSubscriptionWrite(active, now, true, false).kind).toBe("upsert");
+    expect(toSubscriptionWrite(active, now, true, true).kind).toBe("upsert");
+  });
   test("none", () => {
-    expect(toSubscriptionWrite(none, now, true)).toEqual({ kind: "expire" });
-    expect(toSubscriptionWrite(none, now, false)).toEqual({ kind: "none" });
+    expect(toSubscriptionWrite(none, now, true, true)).toEqual({
+      kind: "expire",
+    });
+    expect(toSubscriptionWrite(none, now, false, true)).toEqual({
+      kind: "none",
+    });
   });
   test("resposta malformada vira none/expire", () => {
-    expect(toSubscriptionWrite({}, now, false)).toEqual({ kind: "none" });
-    expect(toSubscriptionWrite(null, now, true)).toEqual({ kind: "expire" });
+    expect(toSubscriptionWrite({}, now, false, true)).toEqual({ kind: "none" });
+    expect(toSubscriptionWrite(null, now, true, true)).toEqual({
+      kind: "expire",
+    });
   });
 });
 

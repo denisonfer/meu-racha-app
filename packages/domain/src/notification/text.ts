@@ -100,6 +100,14 @@ export function notificationText(n: TNotification): string {
       return `Abriu vaga: sua Presença no ${civilPhrase(n.payload.eventDate)} está confirmada`;
     case "credit_created":
       return credit(n.payload);
+    case "presence_reminder": {
+      if (!n.payload.place) throw invalid();
+      // Sem autor é o cron; com autor, alguém tocou em Cobrar presença.
+      const lead = n.actorName
+        ? `${n.actorName} pediu sua resposta`
+        : "Falta sua resposta";
+      return `${lead}: racha de ${civilPhrase(n.payload.eventDate)}, ${formatClock(n.payload.eventTime)}, na ${n.payload.place}`;
+    }
     default: {
       const unreachable: never = n.kind;
       return unreachable;
@@ -122,6 +130,7 @@ export function notificationFamily(
     case "event_changed":
     case "event_cancelled":
     case "waitlist_promoted":
+    case "presence_reminder":
       return "event";
     case "sort_confirmed":
     case "team_changed":

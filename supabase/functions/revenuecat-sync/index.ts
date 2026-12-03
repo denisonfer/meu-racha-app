@@ -11,6 +11,7 @@ import {
 
 const REVENUECAT_API = "https://api.revenuecat.com/v1/subscribers/";
 const encoder = new TextEncoder();
+const allowSandbox = Deno.env.get("ALLOW_SANDBOX") === "true";
 
 async function sha256(value: string): Promise<Uint8Array> {
   return new Uint8Array(
@@ -74,7 +75,12 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (rowError) throw rowError;
 
-    const write = toSubscriptionWrite(await response.json(), now, !!row);
+    const write = toSubscriptionWrite(
+      await response.json(),
+      now,
+      !!row,
+      allowSandbox
+    );
     const stamp = { synced_at: now.toISOString(), sync_source: source };
     if (write.kind === "upsert") {
       const { error } = await supabase

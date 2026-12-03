@@ -32,6 +32,9 @@ export function notificationHref(
     case "event_created":
     case "waitlist_promoted":
       return `/racha/${notice.rachaId}`;
+    case "presence_reminder":
+      if (!notice.eventId) return null;
+      return `/racha/${notice.rachaId}/event/${notice.eventId}/attendance`;
     case "sort_confirmed":
     case "team_changed": {
       if (!notice.eventId) return null;

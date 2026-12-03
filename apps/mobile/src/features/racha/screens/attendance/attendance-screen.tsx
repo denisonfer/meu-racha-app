@@ -8,6 +8,7 @@ import {
 } from "@/ui/components";
 import { theme } from "@/ui/theme";
 import { PaymentCard } from "./payment-card";
+import { PresenceNudgeCard } from "./presence-nudge-card";
 import { AttendanceRow } from "../../components/attendance-row";
 import {
   ATTENDANCE_ADD_GUEST,
@@ -33,6 +34,7 @@ export const AttendanceScreen = () => {
     myCreditText,
     myAttendance,
     paymentCard,
+    nudgeCard,
     selfPositionNotice,
     pendingNotice,
     sortNotice,
@@ -102,6 +104,8 @@ export const AttendanceScreen = () => {
               </Text>
             </View>
           </View>
+
+          {nudgeCard ? <PresenceNudgeCard {...nudgeCard} /> : null}
 
           {presentPayersText ? (
             <Text preset="small" color="muted" style={styles.bold}>

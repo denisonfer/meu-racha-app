@@ -53,9 +53,11 @@ export type Database = {
           pix_key_holder: string | null;
           pix_key_type: string | null;
           place: string;
+          presence_nudges_used: number;
           price: number | null;
           racha_id: string;
           reminder_lead_hours: number;
+          reminder_sent_until: string;
           spot_limit: number | null;
           starts_at: string;
           starts_on: string;
@@ -84,9 +86,11 @@ export type Database = {
           pix_key_holder?: string | null;
           pix_key_type?: string | null;
           place: string;
+          presence_nudges_used?: number;
           price?: number | null;
           racha_id: string;
           reminder_lead_hours: number;
+          reminder_sent_until?: string;
           spot_limit?: number | null;
           starts_at: string;
           starts_on: string;
@@ -114,9 +118,11 @@ export type Database = {
           pix_key_holder?: string | null;
           pix_key_type?: string | null;
           place?: string;
+          presence_nudges_used?: number;
           price?: number | null;
           racha_id?: string;
           reminder_lead_hours?: number;
+          reminder_sent_until?: string;
           spot_limit?: number | null;
           starts_at?: string;
           starts_on?: string;
@@ -1476,6 +1482,7 @@ export type Database = {
           payer_target: number | null;
           place: string;
           price: number | null;
+          reminder_hours: number[];
           reminder_lead_hours: number;
           spot_limit: number | null;
           tie_return_order: Database["public"]["Enums"]["tie_return_order"];
@@ -1484,8 +1491,9 @@ export type Database = {
           yellow_card_mode: Database["public"]["Enums"]["yellow_card_mode"];
           yellow_out_min: number;
           admin_limit: number | null;
+          owner_is_pro: boolean | null;
         };
-        ComputedFields: "admin_limit";
+        ComputedFields: "admin_limit" | "owner_is_pro";
         Insert: {
           consider_position?: boolean;
           created_at?: string;
@@ -1503,6 +1511,7 @@ export type Database = {
           payer_target?: number | null;
           place: string;
           price?: number | null;
+          reminder_hours?: number[];
           reminder_lead_hours?: number;
           spot_limit?: number | null;
           tie_return_order?: Database["public"]["Enums"]["tie_return_order"];
@@ -1528,6 +1537,7 @@ export type Database = {
           payer_target?: number | null;
           place?: string;
           price?: number | null;
+          reminder_hours?: number[];
           reminder_lead_hours?: number;
           spot_limit?: number | null;
           tie_return_order?: Database["public"]["Enums"]["tie_return_order"];
@@ -2004,6 +2014,14 @@ export type Database = {
           recipient_name: string;
         }[];
       };
+      get_presence_nudge: {
+        Args: { p_event_id: string };
+        Returns: {
+          nudges_left: number;
+          nudges_limit: number;
+          pending_count: number;
+        }[];
+      };
       get_racha_cards: { Args: { p_racha_id: string }; Returns: Json };
       get_racha_last_resenha: { Args: { p_racha_id: string }; Returns: Json };
       get_racha_pix_key: {
@@ -2174,7 +2192,17 @@ export type Database = {
         Returns: Database["public"]["Enums"]["member_role"];
       };
       name_allowed: { Args: { p_name: string }; Returns: boolean };
+      nudge_event_presence: { Args: { p_event_id: string }; Returns: number };
       open_notification: { Args: { p_id: string }; Returns: Json };
+      owner_is_pro: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["racha"]["Row"],
+            Database["public"]["Tables"]["racha"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
+      };
       pause_event_match: { Args: { p_match_id: string }; Returns: Json };
       prepare_event_sort: { Args: { p_event_id: string }; Returns: Json };
       preview_finish_event_match: {
@@ -2274,6 +2302,10 @@ export type Database = {
       set_push_enabled: { Args: { p_enabled: boolean }; Returns: undefined };
       set_racha_pix_key: {
         Args: { p_holder: string; p_key: string; p_racha_id: string };
+        Returns: undefined;
+      };
+      set_racha_reminder_hours: {
+        Args: { p_hours: number[]; p_racha_id: string };
         Returns: undefined;
       };
       start_event_match: {

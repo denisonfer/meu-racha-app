@@ -13,6 +13,7 @@ export const NOTIFICATION_KINDS = [
   "conduction_taken",
   "waitlist_promoted",
   "credit_created",
+  "presence_reminder",
 ] as const;
 
 export type TNotificationKind = (typeof NOTIFICATION_KINDS)[number];

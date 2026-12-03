@@ -59,8 +59,10 @@ import {
   TMatchListState,
   TRachaPixKey,
   TPayment,
+  TReminderHours,
 } from "./racha-types";
 import { attendancePaymentNote } from "./utils/racha-messages";
+import { reminderHoursFromDb, reminderHoursToDb } from "./utils/reminder-hours";
 
 // raise exception chega na message, não no code
 const RAISE_EXCEPTION_CODES = [
@@ -123,6 +125,10 @@ const RAISE_EXCEPTION_CODES = [
   "no_donor",
   "entering_not_active",
   "invalid_pair",
+  "nudge_limit_reached",
+  "nobody_to_nudge",
+  "event_started",
+  "invalid_reminder_hours",
 ];
 
 // o detail é texto com um array JSON de nomes; formato estranho não derruba a mensagem
@@ -327,7 +333,7 @@ async function getRacha(id: string, userId: string): Promise<TRacha> {
   const { data, error, status } = await supabase
     .from("racha")
     .select(
-      "id, name, invite_code, place, weekday, kickoff_time, is_paid, price, monthly_price, spot_limit, payer_target, outfield_per_team, game_mode, max_consecutive_wins, tie_rule, tie_return_order, consider_position, match_duration_min, yellow_card_mode, yellow_out_min, min_age, admin_limit, members:member(count), me:member(role), pending:join_request(count)"
+      "id, name, invite_code, place, weekday, kickoff_time, is_paid, price, monthly_price, spot_limit, payer_target, outfield_per_team, game_mode, max_consecutive_wins, tie_rule, tie_return_order, consider_position, match_duration_min, yellow_card_mode, yellow_out_min, min_age, admin_limit, reminder_hours, owner_is_pro, members:member(count), me:member(role), pending:join_request(count)"
     )
     .eq("id", id)
     .eq("members.is_active", true)
@@ -360,6 +366,8 @@ async function getRacha(id: string, userId: string): Promise<TRacha> {
     monthlyPrice: data.monthly_price,
     spotLimit: data.spot_limit,
     payerTarget: data.payer_target,
+    reminderHours: reminderHoursFromDb(data.reminder_hours),
+    ownerIsPro: data.owner_is_pro ?? false,
     rules: {
       outfieldPerTeam: data.outfield_per_team,
       gameMode: data.game_mode,
@@ -727,6 +735,41 @@ async function getPayment(eventId: string): Promise<TPayment> {
     recipientName: row.recipient_name,
     pixKey: row.pix_key ?? null,
     pixKeyType: (row.pix_key_type ?? null) as TPixKeyType | null,
+  };
+}
+
+async function setRachaReminderHours(
+  rachaId: string,
+  hours: TReminderHours
+): Promise<void> {
+  const { error, status } = await supabase.rpc("set_racha_reminder_hours", {
+    p_racha_id: rachaId,
+    p_hours: reminderHoursToDb(hours),
+  });
+  if (error) throw toCodedError(error, status);
+}
+
+async function nudgeEventPresence(eventId: string): Promise<number> {
+  const { data, error, status } = await supabase.rpc("nudge_event_presence", {
+    p_event_id: eventId,
+  });
+  if (error) throw toCodedError(error, status);
+  return data;
+}
+
+async function getPresenceNudge(
+  eventId: string
+): Promise<{ left: number; limit: number; pending: number }> {
+  const { data, error, status } = await supabase.rpc("get_presence_nudge", {
+    p_event_id: eventId,
+  });
+  if (error) throw toCodedError(error, status);
+  const row = data[0];
+  if (!row) throw new Error("not_allowed");
+  return {
+    left: row.nudges_left,
+    limit: row.nudges_limit,
+    pending: row.pending_count,
   };
 }
 
@@ -1511,6 +1554,9 @@ export const rachaApi = {
   updateEvent,
   getRachaPixKey,
   getPayment,
+  setRachaReminderHours,
+  nudgeEventPresence,
+  getPresenceNudge,
   setRachaPixKey,
   setEventPixKey,
   cancelEvent,

@@ -27,7 +27,7 @@ function notice(
 }
 
 describe("notificationText", () => {
-  test("as 14 frases do catálogo", () => {
+  test("as 15 frases do catálogo", () => {
     expect(notificationText(notice("join_request"))).toBe(
       "Diego pediu para entrar"
     );
@@ -152,6 +152,38 @@ describe("notificationText", () => {
     ).toBe("O racha de sáb 10/10 mudou: agora dom 11/10, 17h, na Quadra 2");
   });
 
+  test("presence_reminder muda a frase conforme haja autor", () => {
+    const payload = {
+      eventDate: "2026-10-10",
+      eventTime: "16:00",
+      place: "Arena Jardins da Serra",
+    };
+    expect(
+      notificationText(
+        notice("presence_reminder", { actorName: null, payload })
+      )
+    ).toBe(
+      "Falta sua resposta: racha de sáb 10/10, 16h, na Arena Jardins da Serra"
+    );
+    expect(
+      notificationText(
+        notice("presence_reminder", { actorName: "Bruno", payload })
+      )
+    ).toBe(
+      "Bruno pediu sua resposta: racha de sáb 10/10, 16h, na Arena Jardins da Serra"
+    );
+  });
+
+  test("presence_reminder sem place é payload inválido", () => {
+    expect(() =>
+      notificationText(
+        notice("presence_reminder", {
+          payload: { eventDate: "2026-10-10", eventTime: "16:00" },
+        })
+      )
+    ).toThrow();
+  });
+
   test("horário sem zero na hora e com segundos", () => {
     expect(
       notificationText(
@@ -179,7 +211,7 @@ describe("notificationText", () => {
 });
 
 describe("notificationFamily", () => {
-  test("agrupa os 14 kinds", () => {
+  test("agrupa os 15 kinds", () => {
     const families: Record<TNotificationKind, TNotificationFamily> = {
       join_request: "racha",
       join_approved: "racha",
@@ -195,6 +227,7 @@ describe("notificationFamily", () => {
       team_changed: "team",
       conduction_taken: "team",
       credit_created: "money",
+      presence_reminder: "event",
     };
 
     for (const kind of Object.keys(families) as TNotificationKind[]) {

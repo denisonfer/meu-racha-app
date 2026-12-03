@@ -79,6 +79,10 @@ export default function AppLayout() {
         options={BOTTOM_SHEET_SCREEN_OPTIONS}
       />
       <Stack.Screen
+        name="racha/[id]/event/[eventId]/nudge"
+        options={BOTTOM_SHEET_SCREEN_OPTIONS}
+      />
+      <Stack.Screen
         name="racha/[id]/event/[eventId]/monthly-pass"
         options={BOTTOM_SHEET_SCREEN_OPTIONS}
       />

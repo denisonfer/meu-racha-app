@@ -23,6 +23,11 @@ const PAYLOADS: Record<TNotificationKind, Record<string, unknown>> = {
   conduction_taken: {},
   waitlist_promoted: { event_date: "2026-10-10" },
   credit_created: { amount_cents: 20, valid_until: "2027-04-09" },
+  presence_reminder: {
+    event_date: "2026-10-10",
+    event_time: "16:00:00",
+    place: "Arena Jardins da Serra",
+  },
 };
 
 // Formato que o gatilho private.send_push_for_new_notifications monta.
@@ -50,12 +55,12 @@ function item(
 }
 
 describe("buildPushMessages", () => {
-  test("os 14 tipos: título é o Racha e corpo é a frase da aba", () => {
+  test("os 15 tipos: título é o Racha e corpo é a frase da aba", () => {
     const items = NOTIFICATION_KINDS.map((kind) => item(kind));
     const { messages, skippedIds } = buildPushMessages(items);
 
     expect(skippedIds).toEqual([]);
-    expect(messages).toHaveLength(14);
+    expect(messages).toHaveLength(15);
     messages.forEach((m, index) => {
       const [parsed] = parseNotifications([items[index]?.notification]);
       expect(m.title).toBe("Quarta do Parque");

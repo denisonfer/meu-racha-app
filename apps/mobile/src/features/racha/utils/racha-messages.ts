@@ -1179,3 +1179,45 @@ export const TERMS = {
 export type TTerm = keyof typeof TERMS;
 
 export const termHelpLabel = (term: TTerm) => `O que é ${TERMS[term].title}?`;
+
+// --- Lembrete de Presença (Pro) ---
+export const NUDGE_LIMIT_REACHED = "Você já usou as cobranças deste jogo.";
+export const NUDGE_NOBODY = "Todos já responderam.";
+export const NUDGE_EVENT_STARTED = "O jogo já começou.";
+export const REMINDER_HOURS_INVALID = "Escolha um dos horários.";
+
+/** Código de erro das RPCs do Lembrete → pt-BR; desconhecido cai em ACTION_FAILED. */
+export function nudgeErrorMessage(code: string): string {
+  switch (code) {
+    case "nudge_limit_reached":
+      return NUDGE_LIMIT_REACHED;
+    case "nobody_to_nudge":
+      return NUDGE_NOBODY;
+    case "event_started":
+    case "event_not_upcoming":
+      return NUDGE_EVENT_STARTED;
+    case "invalid_reminder_hours":
+      return REMINDER_HOURS_INVALID;
+    default:
+      return ACTION_FAILED;
+  }
+}
+
+export const REMINDER_HOURS_LABEL = "Lembrete de Presença";
+export const REMINDER_HOURS_HELP = "Vai para quem ainda não respondeu.";
+export const REMINDER_HOURS_LOCKED_OWNER = "Lembretes automáticos são do Pro";
+export const REMINDER_HOURS_LOCKED_ADMIN = "O Dono deste racha precisa ser Pro";
+
+export const NUDGE_TITLE = "Cobrar presença";
+export const nudgePendingLine = (
+  pending: number,
+  left: number,
+  limit: number
+) =>
+  `${pending === 1 ? "1 não respondeu" : `${pending} não responderam`} · ${left} de ${limit} restantes`;
+export const nudgeConfirmTitle = (pending: number) =>
+  pending === 1 ? "Avisar 1 pessoa?" : `Avisar ${pending} pessoas?`;
+export const NUDGE_SENT = "Aviso enviado";
+export const NUDGE_CONFIRM_MESSAGE =
+  "Quem ainda não respondeu recebe um aviso pedindo a resposta.";
+export const NUDGE_CONFIRM_BUSY = "Avisando";

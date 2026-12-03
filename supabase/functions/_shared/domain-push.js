@@ -13,7 +13,8 @@ var NOTIFICATION_KINDS = [
   "ownership_transferred",
   "conduction_taken",
   "waitlist_promoted",
-  "credit_created"
+  "credit_created",
+  "presence_reminder"
 ];
 var NOTIFICATION_TARGETS = [
   "available",
@@ -285,6 +286,12 @@ function notificationText(n) {
       return `Abriu vaga: sua Presença no ${civilPhrase(n.payload.eventDate)} está confirmada`;
     case "credit_created":
       return credit(n.payload);
+    case "presence_reminder": {
+      if (!n.payload.place)
+        throw invalid2();
+      const lead = n.actorName ? `${n.actorName} pediu sua resposta` : "Falta sua resposta";
+      return `${lead}: racha de ${civilPhrase(n.payload.eventDate)}, ${formatClock(n.payload.eventTime)}, na ${n.payload.place}`;
+    }
     default: {
       const unreachable = n.kind;
       return unreachable;

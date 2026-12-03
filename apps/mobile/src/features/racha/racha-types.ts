@@ -18,6 +18,8 @@ export type {
 
 export type TMatchListState = "none" | "open" | "between";
 
+export type TReminderHours = "12" | "24" | "48" | "all";
+
 export type TMemberRole = Database["public"]["Enums"]["member_role"];
 
 export type TMyRacha = {
@@ -48,6 +50,9 @@ export type TRacha = {
   monthlyPrice: number | null;
   spotLimit: number | null;
   payerTarget: number | null;
+  reminderHours: TReminderHours;
+  // o Pro do Dono libera os Lembretes automáticos; vem calculado do banco
+  ownerIsPro: boolean;
 };
 
 export type TCreatedRacha = {

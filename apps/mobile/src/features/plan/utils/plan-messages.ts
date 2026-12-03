@@ -13,7 +13,7 @@ export type TProBenefit = {
   icon: TIconName;
   title: string;
   text: string;
-  // nenhum Lembrete existe nesta versão; a spec 2 tira a marca
+  // marca o benefício que ainda não existe; o Cobrar pagamento vem com o Comprovante
   isSoon: boolean;
 };
 
@@ -21,13 +21,13 @@ export const PRO_BENEFITS: TProBenefit[] = [
   {
     icon: "notification",
     title: "Lembrete de Presença",
-    text: "O app avisa quem ainda não respondeu, 24h antes do jogo.",
-    isSoon: true,
+    text: "O app avisa quem ainda não respondeu, 48h, 24h ou 12h antes do jogo.",
+    isSoon: false,
   },
   {
     icon: "receipt",
-    title: "Lembrete de pagamento",
-    text: "O app avisa quem ficou devendo.",
+    title: "Cobrar pagamento",
+    text: "Cobre quem ficou devendo.",
     isSoon: true,
   },
   {

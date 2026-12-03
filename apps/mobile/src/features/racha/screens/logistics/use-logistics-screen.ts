@@ -15,6 +15,7 @@ import { usePreventRemove } from "expo-router/react-navigation";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { useSession } from "@/features/auth";
+import { PRO_IOS_UNAVAILABLE, purchaseAvailable } from "@/features/plan";
 import { profileKey } from "@/features/profile";
 import { useToast } from "@/ui/components";
 import { useHasRachaAccess } from "../../hooks/use-has-racha-access";
@@ -23,9 +24,10 @@ import { usePixKeyMode } from "../../hooks/use-pix-key-mode";
 import { useRacha, rachaKey } from "../../hooks/use-racha";
 import { useRachaPixKey } from "../../hooks/use-racha-pix-key";
 import { useSetRachaPixKey } from "../../hooks/use-set-racha-pix-key";
+import { useSetRachaReminderHours } from "../../hooks/use-set-racha-reminder-hours";
 import { useUpdateRachaLogistics } from "../../hooks/use-update-racha-logistics";
 import { rachaApi } from "../../racha-api";
-import { TRacha, TRachaLogistics } from "../../racha-types";
+import { TReminderHours, TRacha, TRachaLogistics } from "../../racha-types";
 import { isNoAccessError } from "../../utils/no-access";
 import {
   checkPixKeyInput,
@@ -35,6 +37,7 @@ import {
 import {
   DISCARD_CHANGES_TITLE,
   LOGISTICS_NOT_ALLOWED,
+  nudgeErrorMessage,
   PIX_KEY_HINT,
   PIX_KEY_HOLDER_INVALID,
   PIX_KEY_INVALID,
@@ -43,7 +46,11 @@ import {
   RACHA_SAVED,
   SAVE_RACHA_FAILED,
 } from "../../utils/racha-messages";
-import { buildLogisticsSchema, TLogisticsForm } from "./logistics-schema";
+import {
+  buildLogisticsSchema,
+  isSameLogistics,
+  TLogisticsForm,
+} from "./logistics-schema";
 
 const digitsOrNull = (text: string) => {
   const digits = text.replace(/\D/g, "");
@@ -53,18 +60,6 @@ const digitsOrNull = (text: string) => {
 // 0 e 10000 não podem ficar escondidos: o banco recusa, e o campo some com o Pago
 const priceWithinRange = (value: number | null) =>
   value !== null && value >= PRICE_MIN && value <= PRICE_MAX;
-
-const isSameLogistics = (a: TLogisticsForm, b: TLogisticsForm) =>
-  a.place.trim() === b.place.trim() &&
-  a.weekday === b.weekday &&
-  a.kickoffHour === b.kickoffHour &&
-  a.kickoffMinute === b.kickoffMinute &&
-  a.minAge === b.minAge &&
-  a.isPaid === b.isPaid &&
-  a.price === b.price &&
-  a.monthlyPrice === b.monthlyPrice &&
-  a.spotLimit === b.spotLimit &&
-  a.payerTarget === b.payerTarget;
 
 const messageFor = (
   issues: { path: PropertyKey[]; message: string }[],
@@ -125,6 +120,7 @@ export function useLogisticsForm(racha: TRacha, saved: TPixKeyValue) {
   const queryClient = useQueryClient();
   const { updateRachaLogistics } = useUpdateRachaLogistics(racha.id);
   const { setRachaPixKey } = useSetRachaPixKey(racha.id);
+  const { setRachaReminderHours } = useSetRachaReminderHours(racha.id);
   const hasRachaAccess = useHasRachaAccess(racha.id);
   const {
     mode: pixMode,
@@ -144,6 +140,7 @@ export function useLogisticsForm(racha: TRacha, saved: TPixKeyValue) {
     monthlyPrice: racha.monthlyPrice,
     spotLimit: racha.spotLimit,
     payerTarget: racha.payerTarget,
+    reminderHours: racha.reminderHours,
   }));
   const [values, setValues] = useState(initial);
   const [outfieldPerTeam, setOutfieldPerTeam] = useState(
@@ -158,6 +155,8 @@ export function useLogisticsForm(racha: TRacha, saved: TPixKeyValue) {
   const [holderRefusedText, setHolderRefusedText] = useState<string | null>(
     null
   );
+  const [reminderRefusedValue, setReminderRefusedValue] =
+    useState<TReminderHours | null>(null);
   const [failedValues, setFailedValues] = useState<TLogisticsForm | null>(null);
   const [failedPixText, setFailedPixText] = useState("");
   const [failedHolderText, setFailedHolderText] = useState("");
@@ -188,6 +187,13 @@ export function useLogisticsForm(racha: TRacha, saved: TPixKeyValue) {
     (pixInput.key !== savedPixKey ||
       (hasKey && holder.trim() !== saved.holder));
   const isDirty = !isSameLogistics(values, initial) || isPixChanged;
+  const isReminderChanged = values.reminderHours !== initial.reminderHours;
+  const lock = racha.ownerIsPro
+    ? null
+    : racha.role === "OWNER"
+      ? ("owner" as const)
+      : ("admin" as const);
+  const canLearnPro = lock === "owner" && purchaseAvailable();
 
   const failureMessage =
     failedValues !== null &&
@@ -263,6 +269,10 @@ export function useLogisticsForm(racha: TRacha, saved: TPixKeyValue) {
       setHolderRefusedText(holder);
       return;
     }
+    if (message === "invalid_reminder_hours") {
+      setReminderRefusedValue(values.reminderHours);
+      return;
+    }
     if (message === "email_not_verified") {
       // o campo passa a travado com o aviso do Perfil
       void queryClient.invalidateQueries({
@@ -282,6 +292,10 @@ export function useLogisticsForm(racha: TRacha, saved: TPixKeyValue) {
       // próximo Salvar repete o update (idempotente) e tenta a chave de novo
       if (isPixChanged) {
         await setRachaPixKey({ key: pixInput.key, holder: holder.trim() });
+      }
+      // mesmo modelo da chave: se os horários falharem, a logística já foi
+      if (isReminderChanged) {
+        await setRachaReminderHours(values.reminderHours);
       }
       showToast(RACHA_SAVED, "success");
       setLeaveMode("back");
@@ -315,8 +329,10 @@ export function useLogisticsForm(racha: TRacha, saved: TPixKeyValue) {
     if (isSaving) return;
     const result = buildLogisticsSchema(outfieldPerTeam).safeParse(values);
     if (!result.success) return;
+    // os horários vão por outra RPC, depois da logística
+    const { reminderHours: _reminderHours, ...fields } = result.data;
     const logistics: TRachaLogistics = {
-      ...result.data,
+      ...fields,
       price: result.data.isPaid ? result.data.price : null,
       monthlyPrice: result.data.isPaid ? result.data.monthlyPrice : null,
       payerTarget: result.data.isPaid ? result.data.payerTarget : null,
@@ -348,6 +364,19 @@ export function useLogisticsForm(racha: TRacha, saved: TPixKeyValue) {
       monthlyPrice: messageFor(issues, "monthlyPrice"),
       spotLimit: messageFor(issues, "spotLimit"),
       payerTarget: messageFor(issues, "payerTarget"),
+    },
+    reminderField: {
+      value: values.reminderHours,
+      lock,
+      canLearnPro,
+      proUnavailableText: PRO_IOS_UNAVAILABLE,
+      error:
+        reminderRefusedValue === values.reminderHours
+          ? nudgeErrorMessage("invalid_reminder_hours")
+          : undefined,
+      onChange: (reminderHours: TReminderHours) =>
+        setValues((current) => ({ ...current, reminderHours })),
+      onOpenPro: () => router.push("/settings/pro"),
     },
     pixField: {
       mode: pixMode,

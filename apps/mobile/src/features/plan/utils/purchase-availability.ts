@@ -1,19 +1,9 @@
-import type { TEnvironmentName } from "@/lib/resolve-environment";
-
-export const IS_PRO_SALE_OPEN = false;
-
-// Venda fechada ainda deixa o Homolog comprar, para testar com o sandbox da Play.
+// A chave da RevenueCat é a trava: só os builds que a recebem vendem o Pro.
 export function isPurchaseAvailable(args: {
   os: string;
-  envName: TEnvironmentName;
   revenuecatKey?: string;
-  isSaleOpen: boolean;
 }): boolean {
-  return (
-    args.os === "android" &&
-    Boolean(args.revenuecatKey) &&
-    (args.isSaleOpen || args.envName === "staging")
-  );
+  return args.os === "android" && Boolean(args.revenuecatKey);
 }
 
 export function playSubscriptionsUrl(productId: string | null): string {

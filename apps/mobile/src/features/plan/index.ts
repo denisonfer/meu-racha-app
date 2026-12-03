@@ -3,7 +3,6 @@ export * from "./hooks/use-purchases-identity";
 export * from "./plan-api";
 export type { TPlanOffer, TPlanPackage } from "./plan-types";
 export {
-  IS_PRO_SALE_OPEN,
   isPurchaseAvailable,
   playSubscriptionsUrl,
 } from "./utils/purchase-availability";

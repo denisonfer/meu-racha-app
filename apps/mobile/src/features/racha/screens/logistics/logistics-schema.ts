@@ -24,6 +24,7 @@ import {
   PAYER_TARGET_REQUIRED,
   PRICE_INVALID,
   PRICE_REQUIRED,
+  REMINDER_HOURS_INVALID,
   SPOT_LIMIT_TOO_BIG,
   WEEKDAY_REQUIRED,
   spotLimitTooSmall,
@@ -77,6 +78,7 @@ export function buildLogisticsSchema(outfieldPerTeam: number) {
         .max(SPOT_LIMIT_MAX, SPOT_LIMIT_TOO_BIG)
         .nullable(),
       payerTarget: z.number().int().nullable(),
+      reminderHours: z.enum(["12", "24", "48", "all"], REMINDER_HOURS_INVALID),
     })
     .superRefine((value, ctx) => {
       const hasHour = value.kickoffHour !== null;
@@ -135,3 +137,16 @@ export function buildLogisticsSchema(outfieldPerTeam: number) {
 }
 
 export type TLogisticsForm = z.infer<ReturnType<typeof buildLogisticsSchema>>;
+
+export const isSameLogistics = (a: TLogisticsForm, b: TLogisticsForm) =>
+  a.place.trim() === b.place.trim() &&
+  a.weekday === b.weekday &&
+  a.kickoffHour === b.kickoffHour &&
+  a.kickoffMinute === b.kickoffMinute &&
+  a.minAge === b.minAge &&
+  a.isPaid === b.isPaid &&
+  a.price === b.price &&
+  a.monthlyPrice === b.monthlyPrice &&
+  a.spotLimit === b.spotLimit &&
+  a.payerTarget === b.payerTarget &&
+  a.reminderHours === b.reminderHours;

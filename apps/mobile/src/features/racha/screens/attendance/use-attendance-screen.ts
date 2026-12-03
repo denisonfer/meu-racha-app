@@ -20,6 +20,7 @@ import {
   useEventAttendance,
 } from "../../hooks/use-event-attendance";
 import { usePayment } from "../../hooks/use-payment";
+import { usePresenceNudge } from "../../hooks/use-presence-nudge";
 import { useLeaveOnNoAccess } from "../../hooks/use-leave-on-no-access";
 import { openEventsKey, useOpenEvents } from "../../hooks/use-open-events";
 import { useRacha } from "../../hooks/use-racha";
@@ -30,7 +31,9 @@ import {
   TOpenEvent,
 } from "../../racha-types";
 import { attendanceCta } from "../../utils/attendance-cta";
+import { brasiliaNow } from "../../utils/brasilia-now";
 import { eventKicker } from "../../utils/racha-labels";
+import { showsPresenceNudge } from "../../utils/presence-nudge";
 import {
   ACTION_FAILED,
   ATTENDANCE_CANCEL,
@@ -396,6 +399,10 @@ export function useAttendanceScreen() {
     !me.isPaidEffective;
   const payment = usePayment(id, eventId, showPayment).data;
 
+  // sem timer: o cartão some no primeiro render depois do início, e a RPC recusa
+  const showNudge = showsPresenceNudge(racha?.role, event, brasiliaNow());
+  const nudge = usePresenceNudge(id, eventId, showNudge).data;
+
   const myCta =
     isFinished || sortConfirmed ? null : attendanceCta(event?.myStatus ?? null);
 
@@ -479,6 +486,15 @@ export function useAttendanceScreen() {
             amountDue: payment.amountDue,
             hasCredit: payment.amountDue < payment.dailyPrice,
             onPress: () => router.push(`/racha/${id}/event/${eventId}/pay`),
+          }
+        : null,
+    nudgeCard:
+      showNudge && nudge
+        ? {
+            pending: nudge.pending,
+            left: nudge.left,
+            limit: nudge.limit,
+            onPress: () => router.push(`/racha/${id}/event/${eventId}/nudge`),
           }
         : null,
     sortNotice: sortConfirmed

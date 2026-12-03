@@ -29,6 +29,7 @@ import { useSetEventPixKey } from "../../hooks/use-set-event-pix-key";
 import { useUpdateEvent } from "../../hooks/use-update-event";
 import { rachaApi } from "../../racha-api";
 import { TEventInput, TOpenEvent, TRacha } from "../../racha-types";
+import { brasiliaNow } from "../../utils/brasilia-now";
 import { isNoAccessError } from "../../utils/no-access";
 import {
   checkPixKeyInput,
@@ -64,26 +65,6 @@ const digitsOrNull = (text: string) => {
 // 0 e 10000 não podem ficar escondidos: o banco recusa, e o campo some com o Pago
 const priceWithinRange = (value: number | null) =>
   value !== null && value >= PRICE_MIN && value <= PRICE_MAX;
-
-const brasiliaClock = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Sao_Paulo",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
-
-function brasiliaNow(): string {
-  const parts = Object.fromEntries(
-    brasiliaClock
-      .formatToParts(new Date())
-      .map(({ type, value }) => [type, value])
-  );
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
-}
 
 const isSameEvent = (a: TEventForm, b: TEventForm) =>
   a.startsOn === b.startsOn &&

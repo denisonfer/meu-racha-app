@@ -6,35 +6,22 @@ import {
 } from "./purchase-availability";
 
 describe("isPurchaseAvailable", () => {
-  const base = {
-    os: "android",
-    envName: "staging" as const,
-    revenuecatKey: "goog_x",
-    isSaleOpen: false,
-  };
-
-  test("Android, Homolog, com chave e venda fechada: disponível", () => {
-    expect(isPurchaseAvailable(base)).toBe(true);
+  test("Android com chave: disponível", () => {
+    expect(
+      isPurchaseAvailable({ os: "android", revenuecatKey: "test_key" })
+    ).toBe(true);
   });
 
-  test("Android, build, com chave e venda fechada: indisponível", () => {
-    expect(isPurchaseAvailable({ ...base, envName: "build" })).toBe(false);
+  test("Android sem chave: indisponível", () => {
+    expect(
+      isPurchaseAvailable({ os: "android", revenuecatKey: undefined })
+    ).toBe(false);
   });
 
-  test("Android, Homolog, sem chave: indisponível", () => {
-    expect(isPurchaseAvailable({ ...base, revenuecatKey: undefined })).toBe(
+  test("iOS com chave: indisponível", () => {
+    expect(isPurchaseAvailable({ os: "ios", revenuecatKey: "test_key" })).toBe(
       false
     );
-  });
-
-  test("iOS, Homolog, com chave: indisponível", () => {
-    expect(isPurchaseAvailable({ ...base, os: "ios" })).toBe(false);
-  });
-
-  test("Android, build, com chave e venda aberta: disponível", () => {
-    expect(
-      isPurchaseAvailable({ ...base, envName: "build", isSaleOpen: true })
-    ).toBe(true);
   });
 });
 

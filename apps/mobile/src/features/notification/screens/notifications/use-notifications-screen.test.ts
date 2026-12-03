@@ -5,6 +5,7 @@ const RACHA = "r1";
 const EVENT = "e1";
 
 const home = `/racha/${RACHA}`;
+const attendance = `/racha/${RACHA}/event/${EVENT}/attendance`;
 const requests = `/racha/${RACHA}/requests`;
 const sort = `/racha/${RACHA}/event/${EVENT}/sort`;
 const resenha = `/racha/${RACHA}/event/${EVENT}/resenha`;
@@ -134,6 +135,28 @@ describe("notificationHref", () => {
       ).toBe(home);
     }
   );
+
+  test("presence_reminder abre a Presença do Evento", () => {
+    expect(
+      notificationHref({
+        kind: "presence_reminder",
+        target: "available",
+        rachaId: RACHA,
+        eventId: EVENT,
+      })
+    ).toBe(attendance);
+  });
+
+  test("presence_reminder sem Evento não abre", () => {
+    expect(
+      notificationHref({
+        kind: "presence_reminder",
+        target: "available",
+        rachaId: RACHA,
+        eventId: null,
+      })
+    ).toBeNull();
+  });
 
   // Decisão de 11/10/2026: o que só informa não leva a lugar nenhum.
   test.each([

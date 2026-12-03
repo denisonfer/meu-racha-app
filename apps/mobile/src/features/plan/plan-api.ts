@@ -7,11 +7,7 @@ import Purchases, {
 import { environment } from "@/lib/environment";
 import { supabase } from "@/lib/supabase";
 import type { TPlanOffer, TPlanPackage } from "./plan-types";
-import {
-  IS_PRO_SALE_OPEN,
-  isPurchaseAvailable,
-  trialDays,
-} from "./utils/purchase-availability";
+import { isPurchaseAvailable, trialDays } from "./utils/purchase-availability";
 
 const ENTITLEMENT = "pro";
 const PACKAGE_ID = { monthly: "$rc_monthly", annual: "$rc_annual" } as const;
@@ -19,9 +15,7 @@ const PACKAGE_ID = { monthly: "$rc_monthly", annual: "$rc_annual" } as const;
 export function purchaseAvailable(): boolean {
   return isPurchaseAvailable({
     os: Platform.OS,
-    envName: environment.name,
     revenuecatKey: environment.config.revenuecatKey,
-    isSaleOpen: IS_PRO_SALE_OPEN,
   });
 }
 

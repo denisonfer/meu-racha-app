@@ -100,15 +100,18 @@ O Homolog é um projeto Supabase à parte (`meu-racha-homolog`), usado por testa
 
 O `supabase link` fica gravado no repositório. Relinke antes de cada `db push`, `deploy` ou `secrets set`, para não publicar no projeto errado. O ref da produção é `ddsxzfshtitbwpcvtgbp`; o do Homolog é `<ref-do-homolog>`.
 
-1. Migrations e `send-push` vão primeiro para o Homolog e depois para a produção. Em cada um:
+1. As funções e as migrations vão primeiro para o Homolog e depois para a produção. Em cada um, as funções sobem **antes** do `db push`: a `send-push` precisa reconhecer um tipo de Aviso novo (como `presence_reminder`) antes de a migration liberá-lo no `CHECK`, senão o gatilho quebra o envio. Rode `bun functions:build` antes e confira o `updated_at` das funções depois do deploy:
 
    ```bash
    bunx supabase link --project-ref <ref>
-   bunx supabase db push
    bunx supabase functions deploy send-push
+   bunx supabase functions deploy revenuecat-sync
+   bunx supabase db push
    ```
 
-   Sem o Docker aberto, acrescente `--use-api` ao `functions deploy`.
+   Sem o Docker aberto, acrescente `--use-api` a cada `functions deploy`.
+
+   No Homolog, grave o segredo `ALLOW_SANDBOX=true` antes de publicar a `revenuecat-sync` (o dono do produto roda o `secrets set`); o comando está na seção "Assinatura Pro (RevenueCat)".
 
 2. A `devhub-staging-config` e os três secrets dela vão só para a produção. Gere a chave com `openssl rand -base64 32` e guarde-a num gerenciador de senhas. Os valores `STAGING_*` são a URL e a anon key do Homolog (painel do Homolog, em API):
 
@@ -130,7 +133,9 @@ O `supabase link` fica gravado no repositório. Relinke antes de cada `db push`,
 
 ### Assinatura Pro (RevenueCat)
 
-Só o Homolog tem projeto RevenueCat nesta etapa; a produção entra junto com a abertura da venda (spec "Lembretes Pro"). A compra roda só no Homolog, pelo Android, com testador de licença da Play.
+O Homolog tem projeto RevenueCat e é onde a compra de teste roda, pelo Android, com testador de licença da Play. A produção entra com a abertura da venda (spec "Lembretes Pro"); o roteiro dela está depois do roteiro do Homolog, abaixo.
+
+A venda abre pela chave pública da RevenueCat no build: com a chave, o Android mostra a compra; sem ela, a compra fica escondida. O app não tem mais interruptor de venda no código.
 
 1. No painel da RevenueCat, crie o projeto do Homolog com o app Android, as credenciais de serviço da Play (levam cerca de 36 horas para valer), o direito `pro` ligado aos dois produtos, uma oferta com os pacotes mensal e anual, e um webhook para a URL da `revenuecat-sync` do Homolog com "HMAC webhook signing" ligado.
 2. Grave os três secrets da função no Homolog. Anote o `REVENUECAT_SYNC_SECRET` num gerenciador de senhas (o Vault precisa do mesmo valor) e use um arquivo temporário fora do repo, apagado depois:
@@ -145,6 +150,8 @@ Só o Homolog tem projeto RevenueCat nesta etapa; a produção entra junto com a
    bunx supabase functions deploy revenuecat-sync
    ```
 
+   **`ALLOW_SANDBOX` existe só no Homolog.** Grave `ALLOW_SANDBOX=true` ali (`bunx supabase secrets set ALLOW_SANDBOX=true --project-ref <ref-do-homolog>`, antes do deploy da função): sem ele, a `revenuecat-sync` grava a compra de teste (`is_sandbox`) como sem direito, e o job das :07 expira a assinatura do testador. Na produção a variável fica de fora, e uma compra de teste não vira Pro. O `supabase/functions/.env` local já a traz ligada.
+
 3. No Vault do Homolog (painel, ou SQL com `vault.create_secret`), grave `revenuecat_sync_url` (a URL da `revenuecat-sync`) e `revenuecat_sync_secret` (o valor anotado acima). O job `sync-renewing-subscriptions` (`pg_cron`, minuto 7 de toda hora) chama a função com eles; sem os dois no Vault, o job não faz nada. No ambiente local, `supabase/snippets/revenuecat_local_secrets.sql` grava os dois, no mesmo formato do `push_local_secrets.sql`.
 4. Aplique a migration nos dois projetos (produção e Homolog) antes de publicar o app com versionCode 3: o app novo pede `admin_limit` em toda leitura de racha.
 5. Na produção, grave só `STAGING_REVENUECAT_KEY` (a chave pública Android do projeto do Homolog), junto dos outros `STAGING_*`, para a `devhub-staging-config` devolver `revenuecatKey` ao app. Sem os segredos no Vault, o job da produção não faz nada.
@@ -153,6 +160,19 @@ Só o Homolog tem projeto RevenueCat nesta etapa; a produção entra junto com a
    ```bash
    bunx supabase functions deploy send-push
    ```
+
+#### Roteiro da produção
+
+Tudo fora do código e na ordem abaixo. Quem faz é o dono do produto; as chaves nunca entram no repositório.
+
+1. Na RevenueCat, crie o projeto de produção com o app Android, as credenciais de serviço da Play, o direito `pro` ligado aos dois produtos, a oferta `default` com os pacotes mensal e anual, e um webhook para a URL da `revenuecat-sync` da produção com "HMAC webhook signing" ligado.
+2. Grave os três secrets da função na produção (`REVENUECAT_SECRET_KEY`, `REVENUECAT_WEBHOOK_SECRET`, `REVENUECAT_SYNC_SECRET`), com o mesmo arquivo temporário fora do repo do roteiro do Homolog e com `--project-ref ddsxzfshtitbwpcvtgbp`. **Sem `ALLOW_SANDBOX`.**
+3. No Vault da produção, grave `revenuecat_sync_url` e `revenuecat_sync_secret` (o mesmo valor do `REVENUECAT_SYNC_SECRET`).
+4. Configure a RTDN: o tópico do Pub/Sub da Play apontando para o webhook da RevenueCat, conforme as perguntas abertas da spec "Lembretes Pro".
+5. Publique `send-push` e `revenuecat-sync`, e só depois rode o `db push`, como na rotina de publicação (`--project-ref ddsxzfshtitbwpcvtgbp`).
+6. Antes de publicar a versão: confira que a tabela `subscription` da produção está vazia (nenhum Pro de teste da spec 1), conclua o roteiro manual da spec 1 e confirme os Termos e a Privacidade com o Pro no ar.
+7. Grave `EXPO_PUBLIC_REVENUECAT_KEY` (a chave pública Android do projeto de produção) em `apps/mobile/.env.production.local`, que está no `.gitignore`, faça o build local de produção e publique na Play. O build de produção é local: o `eas.json` só tem o perfil `development`.
+8. Depois de cada deploy, rode `supabase/snippets/presence_reminder_check.sql`: ele mostra as últimas execuções de `send-presence-reminders` e os Lembretes das últimas 48h por Evento. Para parar os envios sem versão nova do app, use `cron.unschedule('send-presence-reminders')`.
 
 **Conferir e consertar um Plano.** `supabase/snippets/plan_check.sql` tem as consultas: Pro vencido que ainda diz que renova, linhas com problema de cobrança e total de Pro ativos, para comparar com o painel da RevenueCat. Para ressincronizar um Perfil errado, chame a entrada do job com o `profile_id` (sem o filtro das 24 horas):
 

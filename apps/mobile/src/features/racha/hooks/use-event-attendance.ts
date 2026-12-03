@@ -7,6 +7,7 @@ import type {
 } from "../racha-types";
 import { myRachaEventsKey } from "./use-my-racha-events";
 import { openEventsKey } from "./use-open-events";
+import { presenceNudgeKey } from "./use-presence-nudge";
 
 export const eventAttendanceKey = (rachaId: string, eventId: string) =>
   ["racha", rachaId, "event", eventId, "attendance"] as const;
@@ -21,6 +22,9 @@ function invalidateAttendanceQueries(
     queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) }),
     queryClient.invalidateQueries({
       queryKey: eventAttendanceKey(rachaId, eventId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: presenceNudgeKey(rachaId, eventId),
     }),
   ]);
 }
