@@ -7,7 +7,7 @@ import { PASSWORD_MIN } from "@meu-racha/domain";
 export const EMAIL_TAKEN_MESSAGE = "Esse e-mail já tem conta";
 export const NAME_NOT_ALLOWED = "Esse nome não pode ser usado.";
 
-export function signUpErrorMessage(raw: string): number {
+export function signUpErrorMessage(raw: string): string {
   if (raw.includes("terms_not_accepted"))
     return "Aceite os Termos para criar a conta.";
   if (raw.includes("under_minimum_age"))
