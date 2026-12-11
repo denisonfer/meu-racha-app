@@ -1,7 +1,6 @@
 import { QueryClient, focusManager } from "@tanstack/react-query";
 import { AppState } from "react-native";
 
-// o listener padrão do focusManager é só web: no RN quem avisa é o AppState
 AppState.addEventListener("change", (state) => {
   focusManager.setFocused(state === "active");
 });
