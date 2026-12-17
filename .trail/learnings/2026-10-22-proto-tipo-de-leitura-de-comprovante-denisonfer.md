@@ -5,7 +5,7 @@ date: 2026-10-22
 branch: main
 cost: { minutes: 16, tokens: 212663 }
 touches:
-  - supabase/snippets/seed-jardins-roster.sql
+  - ../seeds/seed-jardins-roster.sql
   - apps/mobile/app.json
   - apps/mobile/src/app/_layout.tsx
   - prototypes/pix-receipt/receipts/PHOTO-2026-10-19-18-52-57.jpg
