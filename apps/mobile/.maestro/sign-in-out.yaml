@@ -12,7 +12,10 @@ name: Login e sair
     timeout: 15000
 
 # a sessão saiu do Keychain: reabrir o app não loga de novo
-- launchApp
+# sem o RCT_jsLocation o app procura o Metro na 8081 e para em "No script URL provided"
+- launchApp:
+    arguments:
+      RCT_jsLocation: "localhost:8082"
 - extendedWaitUntil:
     visible: "Entrar"
     timeout: 20000

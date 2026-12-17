@@ -70,11 +70,28 @@ if (linkError) {
 }
 
 // Comprovante: Dono com Pro, Racha pago com Chave PIX, Evento aberto e um jogador
-// confirmado. Só o receipt_read_url vai ao Vault, sem o receipt_read_secret: o banco
-// não chama a Edge Function (não há chave da IA no E2E) e o envio para na leitura (CPA3).
+// confirmado. Na rotina só o receipt_read_url vai ao Vault, sem o receipt_read_secret:
+// o banco não chama a Edge Function (não há chave da IA no E2E) e o envio para na
+// leitura (CPA3). Com E2E_RECEIPT_REAL=1 o segredo vai junto (o mesmo do
+// supabase/functions/.env, com `bunx supabase functions serve` no ar) e a IA lê de verdade.
+const isReceiptReal = process.env.E2E_RECEIPT_REAL === "1";
+const receiptReadSecret = isReceiptReal
+  ? // só esta linha do .env: a ANTHROPIC_API_KEY nunca é lida aqui
+    (await Bun.file(`${repoRoot}/supabase/functions/.env`).text()).match(
+      /^RECEIPT_READ_SECRET=(.+)$/m
+    )?.[1]
+  : undefined;
+if (isReceiptReal && !receiptReadSecret) {
+  console.error(
+    "E2E_RECEIPT_REAL=1 exige RECEIPT_READ_SECRET em supabase/functions/.env"
+  );
+  process.exit(1);
+}
+const receiptOwnerEmail = `e2e${stamp}-dono-pro@meuracha.test`;
+const receiptOwnerPassword = crypto.randomUUID();
 const receiptOwnerId = await createAccount(
-  `e2e${stamp}-dono-pro@meuracha.test`,
-  crypto.randomUUID(),
+  receiptOwnerEmail,
+  receiptOwnerPassword,
   "Dono Pro"
 );
 const receiptPlayerEmail = `e2e${stamp}-jogador@meuracha.test`;
@@ -128,6 +145,9 @@ select public.set_racha_pix_key(r.id, 'dono@exemplo.test', 'Fulano de Tal Invent
 from public.racha r where r.invite_code = :'code';
 delete from vault.secrets where name = 'receipt_read_url';
 select vault.create_secret('http://kong:8000/functions/v1/read-receipt', 'receipt_read_url');
+-- o Vault persiste entre as rodadas: a rotina apaga o segredo que uma rodada real deixou
+delete from vault.secrets where name = 'receipt_read_secret';
+${isReceiptReal ? "select vault.create_secret(:'secret', 'receipt_read_secret');" : ""}
 commit;
 `;
 const seed = Bun.spawnSync(
@@ -152,6 +172,7 @@ const seed = Bun.spawnSync(
     `name=${receiptRachaName}`,
     "-v",
     `code=${inviteCode}`,
+    ...(receiptReadSecret ? ["-v", `secret=${receiptReadSecret}`] : []),
     "-f",
     "-",
   ],
@@ -160,6 +181,19 @@ const seed = Bun.spawnSync(
 if (seed.exitCode !== 0) {
   console.error("carga do Comprovante falhou:", seed.stderr.toString());
   process.exit(1);
+}
+
+// O addMedia do Maestro só acha arquivo relativo ao fluxo: o print real (E2E_RECEIPT_IMAGE,
+// fora do git, tem dado pessoal) é copiado para a pasta do fluxo real e apagado no fim.
+const realPrint = `${import.meta.dir}/real/receipt-real.jpg`;
+if (isReceiptReal) {
+  if (!process.env.E2E_RECEIPT_IMAGE) {
+    console.error(
+      "E2E_RECEIPT_REAL=1 exige E2E_RECEIPT_IMAGE com o caminho do print"
+    );
+    process.exit(1);
+  }
+  await Bun.write(realPrint, Bun.file(process.env.E2E_RECEIPT_IMAGE));
 }
 
 const maestro = Bun.spawnSync(
@@ -182,6 +216,10 @@ const maestro = Bun.spawnSync(
     `E2E_PLAYER_PASSWORD=${receiptPlayerPassword}`,
     "-e",
     `E2E_RECEIPT_RACHA=${receiptRachaName}`,
+    "-e",
+    `E2E_OWNER_EMAIL=${receiptOwnerEmail}`,
+    "-e",
+    `E2E_OWNER_PASSWORD=${receiptOwnerPassword}`,
     // sem argumento roda a pasta toda; com um, só aquele fluxo
     ...(process.argv.length > 2 ? process.argv.slice(2) : [import.meta.dir]),
   ],
@@ -190,4 +228,30 @@ const maestro = Bun.spawnSync(
     env: { ...process.env, MAESTRO_CLI_NO_ANALYTICS: "1" },
   }
 );
+if (isReceiptReal) {
+  await Bun.file(realPrint).delete();
+  // a rodada real não deixa o segredo no Vault: a rotina seguinte não gasta crédito da IA.
+  // Também solta a reserva do ID do print: sem isso a próxima rodada cai em "id_used".
+  Bun.spawnSync(
+    [
+      "docker",
+      "exec",
+      "-i",
+      "supabase_db_meu-racha-app",
+      "psql",
+      "-q",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "-c",
+      "delete from vault.secrets where name = 'receipt_read_secret'",
+      "-c",
+      `delete from public.receipt_fingerprint f using public.payment_receipt pr, public.event e, public.racha r
+       where pr.id = f.first_receipt_id and e.id = pr.event_id and r.id = e.racha_id
+         and r.name = '${receiptRachaName}'`,
+    ],
+    { stdio: ["ignore", "ignore", "inherit"] }
+  );
+}
 process.exit(maestro.exitCode ?? 1);

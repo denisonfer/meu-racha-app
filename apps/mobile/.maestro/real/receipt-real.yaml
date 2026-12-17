@@ -1,0 +1,56 @@
+appId: app.meuracha
+name: Comprovante com leitura real pela IA
+---
+# Só roda com `E2E_RECEIPT_REAL=1 E2E_RECEIPT_IMAGE=<print real> bun e2e apps/mobile/.maestro/real/receipt-real.yaml`
+# e `bunx supabase functions serve` no ar. Fica numa subpasta: a rotina (`bun e2e`)
+# só roda os fluxos do nível de cima. O print de outubro cai fora da janela do
+# Evento e o valor não é o da diária: vai para a fila do Dono, primeiro motivo "amount".
+- addMedia:
+    - receipt-real.jpg
+- runFlow: ../subflows/login-player.yaml
+- tapOn: "${E2E_RECEIPT_RACHA}.*"
+- extendedWaitUntil:
+    visible: "Ver lista"
+    timeout: 15000
+- tapOn: "Ver lista"
+- extendedWaitUntil:
+    visible: "Seu pagamento: R\\$ 25. Pagar"
+    timeout: 15000
+- tapOn: "Seu pagamento: R\\$ 25. Pagar"
+- extendedWaitUntil:
+    visible: "Já fez o PIX?"
+    timeout: 15000
+- tapOn: "Enviar comprovante"
+- extendedWaitUntil:
+    visible: "Foto, [^,]+, [0-9:]+"
+    timeout: 15000
+- tapOn: "Foto, [^,]+, [0-9:]+"
+- extendedWaitUntil:
+    visible: "Trocar imagem"
+    timeout: 20000
+- tapOn: "Enviar"
+# a IA volta em segundos: a tela de resultado "enviado, o Dono vai conferir"
+- extendedWaitUntil:
+    visible: "Comprovante enviado. O Dono vai conferir."
+    timeout: 60000
+- assertVisible: "Voltar à Presença"
+
+# o Dono vê o comprovante na fila, com o motivo
+- runFlow: ../subflows/login-owner.yaml
+- tapOn: "${E2E_RECEIPT_RACHA}.*"
+- extendedWaitUntil:
+    visible: "Ver lista"
+    timeout: 15000
+- tapOn: "Ver lista"
+- extendedWaitUntil:
+    visible: "1 comprovante para conferir.*"
+    timeout: 20000
+- tapOn: "1 comprovante para conferir.*"
+- extendedWaitUntil:
+    visible: "Conferir comprovante"
+    timeout: 20000
+- assertVisible: "O valor é diferente da diária.*"
+# a tela rola: os botões de decisão ficam abaixo do print
+- scrollUntilVisible:
+    element: "Marcar pago"
+- assertVisible: "Não recebi"
