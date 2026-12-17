@@ -10,11 +10,10 @@ import {
 } from "@meu-racha/domain";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "@/ui/components";
 import { useSession } from "@/features/auth";
 import { PRO_IOS_UNAVAILABLE, purchaseAvailable } from "@/features/plan";
-import type { TAttendanceRowAction } from "../../components/attendance-row";
 import { useConfirmAttendance } from "../../hooks/use-confirm-attendance";
 import {
   useAttendanceAdmin,
@@ -32,6 +31,7 @@ import {
   TOpenEvent,
 } from "../../racha-types";
 import { attendanceCta } from "../../utils/attendance-cta";
+import { buildAttendanceListItems } from "../../utils/attendance-list-items";
 import { brasiliaNow } from "../../utils/brasilia-now";
 import { eventKicker } from "../../utils/racha-labels";
 import { busyKeyOf, isRowBusy } from "../../utils/attendance-busy";
@@ -54,6 +54,7 @@ import {
   ATTENDANCE_PRESENT_PAYERS,
   ATTENDANCE_QUEUE_PAY_NOTE,
   ATTENDANCE_WAITLISTED,
+  sortLeftTitle,
   RECEIPT_AWAITING_OWNER,
   RECEIPT_PAID_LOCKED_A11Y,
   RECEIPT_QUEUE_ADMIN_HINT,
@@ -119,6 +120,20 @@ function targetOf(person: TAttendancePerson): TAttendanceTarget | null {
 }
 
 type TAttendanceSection = "confirmed" | "waitlisted" | "cancelled" | "left";
+
+type TRowAction = {
+  label: string;
+  onPress: () => void;
+  accessibilityLabel?: string;
+};
+
+// o que a linha dispara fica aqui e não nas props, para as props não mudarem
+type TRowHandlers = {
+  onOpen?: () => void;
+  onDidAttendChange?: (value: boolean) => void;
+  onPaidChange?: (value: boolean) => void;
+  actions: TRowAction[];
+};
 
 export function useAttendanceScreen() {
   const { id, eventId } = useLocalSearchParams<{
@@ -224,11 +239,15 @@ export function useAttendanceScreen() {
     }
   };
 
+  // os dispatchers estáveis abaixo chamam os handlers da última renderização
+  // confirmada, publicados no efeito depois que a lista é montada
+  const latestHandlers = useRef(new Map<string, TRowHandlers>());
+
   const buildActions = (
     person: TAttendancePerson,
     section: TAttendanceSection
-  ): TAttendanceRowAction[] => {
-    const actions: TAttendanceRowAction[] = [];
+  ): TRowAction[] => {
+    const actions: TRowAction[] = [];
 
     // só o Dono recebe o id do comprovante; o Admin não tem ação aqui
     if (
@@ -343,12 +362,38 @@ export function useAttendanceScreen() {
     const paidLocked = isPaidLocked(person, isOwner);
     const target = targetOf(person);
     const actions = buildActions(person, section);
+    const key =
+      person.kind === "guest"
+        ? `guest:${person.guestId}`
+        : `member:${person.profileId}`;
+    const onOpen = memberOpenPress(person);
 
-    return {
-      key:
-        person.kind === "guest"
-          ? `guest:${person.guestId}`
-          : `member:${person.profileId}`,
+    const handlers: TRowHandlers = {
+      onOpen,
+      actions,
+      onDidAttendChange:
+        showChecks && target
+          ? (didAttend: boolean) =>
+              void runCheck(busyKeyOf("attended", person), () =>
+                admin.setAttendanceAttended({ target, didAttend })
+              )
+          : undefined,
+      onPaidChange:
+        showPaid && target && !paidLocked
+          ? (paid: boolean) => {
+              // desmarcar o pago de origem comprovante passa pela folha do Dono
+              if (!paid && person.paidViaReceipt && person.receiptId) {
+                router.push(`/racha/${id}/receipt/${person.receiptId}/undo`);
+                return;
+              }
+              void runCheck(busyKeyOf("paid", person), () =>
+                admin.setAttendancePaid({ target, paid })
+              );
+            }
+          : undefined,
+    };
+
+    const view = {
       name: person.name,
       initials: person.initials,
       photoUrl: person.photoUrl,
@@ -388,29 +433,17 @@ export function useAttendanceScreen() {
       isPaidDisabled: false,
       isChecksBusy: isRowBusy(busyKeys, person),
       accessibilityLabel: person.name,
-      actions: actions.length > 0 ? actions : undefined,
-      onPress: memberOpenPress(person),
-      onDidAttendChange:
-        showChecks && target
-          ? (didAttend: boolean) =>
-              void runCheck(busyKeyOf("attended", person), () =>
-                admin.setAttendanceAttended({ target, didAttend })
-              )
+      actions:
+        actions.length > 0
+          ? actions.map(({ label, accessibilityLabel }) => ({
+              label,
+              accessibilityLabel,
+            }))
           : undefined,
-      onPaidChange:
-        showPaid && target && !paidLocked
-          ? (paid: boolean) => {
-              // desmarcar o pago de origem comprovante passa pela folha do Dono
-              if (!paid && person.paidViaReceipt && person.receiptId) {
-                router.push(`/racha/${id}/receipt/${person.receiptId}/undo`);
-                return;
-              }
-              void runCheck(busyKeyOf("paid", person), () =>
-                admin.setAttendancePaid({ target, paid })
-              );
-            }
-          : undefined,
+      isOpenable: onOpen !== undefined,
     };
+
+    return { key, view, handlers };
   };
 
   const groupPeople = (
@@ -434,6 +467,31 @@ export function useAttendanceScreen() {
       isPending: group.key === "PENDING",
       rows: group.members.map((person) => toRow(person, section)),
     }));
+  };
+
+  const rowHandlers = {
+    onOpen: useCallback(
+      (key: string) => latestHandlers.current.get(key)?.onOpen?.(),
+      []
+    ),
+    onDidAttendChange: useCallback(
+      (key: string, value: boolean) =>
+        latestHandlers.current.get(key)?.onDidAttendChange?.(value),
+      []
+    ),
+    onPaidChange: useCallback(
+      (key: string, value: boolean) =>
+        latestHandlers.current.get(key)?.onPaidChange?.(value),
+      []
+    ),
+    onAction: useCallback(
+      (key: string, label: string) =>
+        latestHandlers.current
+          .get(key)
+          ?.actions.find((action) => action.label === label)
+          ?.onPress(),
+      []
+    ),
   };
 
   // pendente só existe em Evento 8+; quem saiu ou cancelou não vai ao Sorteio
@@ -509,6 +567,31 @@ export function useAttendanceScreen() {
       setIsMyPressRunning(false);
     }
   };
+
+  const list = buildAttendanceListItems({
+    isAdmin,
+    confirmedCount: confirmed.length,
+    confirmedGroups: groupPeople(confirmed, "confirmed"),
+    // em Evento 8+ o grupo "Posição pendente" precisa aparecer mesmo sozinho
+    showConfirmedGroupTitles: isLayered || confirmed.length > 1,
+    waitlistedRows: waitlisted.map((person) => toRow(person, "waitlisted")),
+    waitlistedTitle: `${sortConfirmed ? SORT_WAITING_TITLE : "Lista de espera"} · ${waitlisted.length}`,
+    leftGroups: groupPeople(left, "left"),
+    leftTitle: sortLeftTitle(left.length),
+    showLeftGroupTitles: isLayered || left.length > 1,
+    cancelledCount: cancelled.length,
+    cancelledGroups: groupPeople(cancelled, "cancelled"),
+    showCancelledGroupTitles: isLayered || cancelled.length > 1,
+    isCancelledOpen,
+  });
+
+  useEffect(() => {
+    latestHandlers.current = new Map(
+      list.items.flatMap((item) =>
+        item.type === "row" ? [[item.row.key, item.row.handlers] as const] : []
+      )
+    );
+  });
 
   const isLoading =
     isNoAccess ||
@@ -628,17 +711,10 @@ export function useAttendanceScreen() {
             text: POSITION_DETAIL_PRESENCE_TEXT,
           }
         : null,
-    waitlistedTitle: sortConfirmed ? SORT_WAITING_TITLE : "Lista de espera",
-    leftGroups: groupPeople(left, "left"),
-    leftCount: left.length,
-    // em Evento 8+ o grupo "Posição pendente" precisa aparecer mesmo sozinho
-    showLeftGroupTitles: isLayered || left.length > 1,
     confirmedCount: confirmed.length,
-    confirmedGroups: groupPeople(confirmed, "confirmed"),
-    showConfirmedGroupTitles: isLayered || confirmed.length > 1,
-    waitlistedRows: waitlisted.map((person) => toRow(person, "waitlisted")),
-    cancelledGroups: groupPeople(cancelled, "cancelled"),
-    showCancelledGroupTitles: isLayered || cancelled.length > 1,
+    listItems: list.items,
+    listTail: list.tail,
+    rowHandlers,
     cancelledCount: cancelled.length,
     isCancelledOpen,
     toggleCancelled: () => setIsCancelledOpen((open) => !open),

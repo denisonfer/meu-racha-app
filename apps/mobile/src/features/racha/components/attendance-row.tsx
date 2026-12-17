@@ -1,14 +1,17 @@
+import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Checkbox, Icon, PlayerCardMini, Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
+import { sameRowProps } from "../utils/attendance-row-equal";
 
 export type TAttendanceRowAction = {
   label: string;
-  onPress: () => void;
   accessibilityLabel?: string;
 };
 
 type TAttendanceRowProps = {
+  /** Identifica a linha nos callbacks: eles são estáveis e recebem a chave. */
+  rowKey: string;
   name: string;
   initials: string;
   photoUrl: string | null;
@@ -31,15 +34,18 @@ type TAttendanceRowProps = {
   isAttendedDisabled: boolean;
   isPaidDisabled: boolean;
   isChecksBusy: boolean;
-  onDidAttendChange?: (value: boolean) => void;
-  onPaidChange?: (value: boolean) => void;
-  /** Toque na carta + nome → detalhe do Membro (mesmas regras da lista de Membros). */
-  onPress?: () => void;
+  onDidAttendChange: (rowKey: string, value: boolean) => void;
+  onPaidChange: (rowKey: string, value: boolean) => void;
+  /** Carta + nome abrem o detalhe do Membro (mesmas regras da lista de Membros). */
+  isOpenable: boolean;
+  onOpen: (rowKey: string) => void;
+  onAction: (rowKey: string, label: string) => void;
   actions?: TAttendanceRowAction[];
   accessibilityLabel: string;
 };
 
-export const AttendanceRow = ({
+const AttendanceRowView = ({
+  rowKey,
   name,
   initials,
   photoUrl,
@@ -62,7 +68,9 @@ export const AttendanceRow = ({
   isChecksBusy,
   onDidAttendChange,
   onPaidChange,
-  onPress,
+  isOpenable,
+  onOpen,
+  onAction,
   actions,
   accessibilityLabel,
 }: TAttendanceRowProps) => {
@@ -147,12 +155,12 @@ export const AttendanceRow = ({
     </View>
   );
 
-  const identityPress = onPress ? (
+  const identityPress = isOpenable ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint="Abre o detalhe do jogador"
-      onPress={onPress}
+      onPress={() => onOpen(rowKey)}
       style={({ pressed }) => [styles.identityPress, pressed && styles.pressed]}
     >
       {cardOrQueue}
@@ -180,7 +188,7 @@ export const AttendanceRow = ({
                 label={null}
                 accessibilityLabel="Veio"
                 isChecked={didAttend}
-                onChange={(value) => onDidAttendChange?.(value)}
+                onChange={(value) => onDidAttendChange(rowKey, value)}
                 isDisabled={isAttendedDisabled || isChecksBusy}
               />
             </View>
@@ -192,7 +200,7 @@ export const AttendanceRow = ({
                     isPaidLocked ? (paidLockedLabel ?? "Pagou") : "Pagou"
                   }
                   isChecked={isPaid}
-                  onChange={(value) => onPaidChange?.(value)}
+                  onChange={(value) => onPaidChange(rowKey, value)}
                   isDisabled={isPaidDisabled || isPaidLocked || isChecksBusy}
                 />
               </View>
@@ -205,7 +213,7 @@ export const AttendanceRow = ({
           {actions!.map((action) => (
             <Pressable
               key={action.label}
-              onPress={action.onPress}
+              onPress={() => onAction(rowKey, action.label)}
               disabled={isChecksBusy}
               accessibilityRole="button"
               accessibilityLabel={action.accessibilityLabel ?? action.label}
@@ -226,6 +234,9 @@ export const AttendanceRow = ({
     </View>
   );
 };
+
+// as props de cada linha são estáveis entre renders: só a linha tocada redesenha
+export const AttendanceRow = memo(AttendanceRowView, sameRowProps);
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },

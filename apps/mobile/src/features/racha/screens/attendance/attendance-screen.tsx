@@ -1,4 +1,10 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import {
   Button,
   EmptyState,
@@ -19,9 +25,10 @@ import {
   ATTENDANCE_EVENT_GONE_TEXT,
   ATTENDANCE_EVENT_GONE_TITLE,
   ATTENDANCE_QUEUE_PAY_NOTE,
-  sortLeftTitle,
 } from "../../utils/racha-messages";
 import { useAttendanceScreen } from "./use-attendance-screen";
+
+type TItem = ReturnType<typeof useAttendanceScreen>["listItems"][number];
 
 export const AttendanceScreen = () => {
   const {
@@ -29,7 +36,6 @@ export const AttendanceScreen = () => {
     isError,
     isMissingEvent,
     summary,
-    isAdmin,
     eventIsPaid,
     canAddGuest,
     presentPayersText,
@@ -42,18 +48,10 @@ export const AttendanceScreen = () => {
     selfPositionNotice,
     pendingNotice,
     sortNotice,
-    waitlistedTitle,
-    leftGroups,
-    leftCount,
-    showLeftGroupTitles,
     confirmedCount,
-    confirmedGroups,
-    showConfirmedGroupTitles,
-    waitlistedRows,
-    cancelledGroups,
-    showCancelledGroupTitles,
-    cancelledCount,
-    isCancelledOpen,
+    listItems,
+    listTail,
+    rowHandlers,
     toggleCancelled,
     openGuest,
     backToRacha,
@@ -74,14 +72,20 @@ export const AttendanceScreen = () => {
     );
   }
 
-  return (
-    <Screen title="Presença" canGoBack isScrollable>
-      {isLoading ? (
+  if (isLoading) {
+    return (
+      <Screen title="Presença" canGoBack>
         <ActivityIndicator
           color={theme.colors.foreground}
           accessibilityLabel="Carregando presença"
         />
-      ) : isError || !summary ? (
+      </Screen>
+    );
+  }
+
+  if (isError || !summary) {
+    return (
+      <Screen title="Presença" canGoBack>
         <EmptyState
           title="Não deu pra abrir a presença"
           text="Confira a internet e tente de novo."
@@ -89,256 +93,205 @@ export const AttendanceScreen = () => {
           onAction={retry}
           isLoading={isRetrying}
         />
-      ) : (
-        <View style={styles.content}>
-          <View style={styles.summary}>
-            <Text preset="small" color="muted" style={styles.bold}>
-              {summary.top}
+      </Screen>
+    );
+  }
+
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.summary}>
+        <Text preset="small" color="muted" style={styles.bold}>
+          {summary.top}
+        </Text>
+        <Text preset="stat" style={styles.when}>
+          {summary.when}
+        </Text>
+        <Text style={styles.bold}>{summary.place}</Text>
+        <View style={styles.capacity}>
+          <Text preset="stat" color="action" style={styles.capacityNum}>
+            {summary.confirmedCount}
+          </Text>
+          <Text preset="small" color="muted" style={styles.bold}>
+            {summary.capacityText.replace(/^\d+ /, "")}
+          </Text>
+        </View>
+      </View>
+
+      {nudgeCard ? <PresenceNudgeCard {...nudgeCard} /> : null}
+
+      {receiptQueue ? <ReceiptQueueBanner {...receiptQueue} /> : null}
+      {proReceiptEntry ? <ProReceiptEntry {...proReceiptEntry} /> : null}
+
+      {presentPayersText ? (
+        <Text preset="small" color="muted" style={styles.bold}>
+          {presentPayersText}
+        </Text>
+      ) : null}
+      {myCreditText ? (
+        <Text preset="small" color="muted" style={styles.bold}>
+          {myCreditText}
+        </Text>
+      ) : null}
+
+      {myAttendance ? (
+        <Button
+          title={myAttendance.title}
+          preset={myAttendance.preset}
+          onPress={myAttendance.onPress}
+          isLoading={myAttendance.isLoading}
+          accessibilityLabel={myAttendance.title}
+        />
+      ) : null}
+
+      {paymentCard ? <PaymentCard {...paymentCard} /> : null}
+
+      {selfPositionNotice ? (
+        <NoticeBanner
+          tone="warning"
+          isAlert
+          title={selfPositionNotice.title}
+          text={selfPositionNotice.text}
+          actionLabel={selfPositionNotice.actionLabel}
+          onAction={selfPositionNotice.onPress}
+        />
+      ) : null}
+      {pendingNotice ? (
+        <NoticeBanner
+          tone="warning"
+          isAlert
+          title={pendingNotice.title}
+          text={pendingNotice.text}
+        />
+      ) : null}
+
+      {sortNotice ? (
+        <View style={styles.sortNotice}>
+          <Text preset="small" color="muted">
+            {sortNotice.text}
+          </Text>
+          <Button
+            title={sortNotice.actionLabel}
+            preset="secondary"
+            onPress={sortNotice.onPress}
+            accessibilityLabel={sortNotice.actionLabel}
+          />
+        </View>
+      ) : null}
+
+      <View style={styles.sectionHead}>
+        <Text preset="h3">Confirmados · {confirmedCount}</Text>
+        {canAddGuest ? (
+          <Pressable
+            onPress={openGuest}
+            accessibilityRole="button"
+            accessibilityLabel={ATTENDANCE_ADD_GUEST}
+          >
+            <Text preset="small" color="action" style={styles.bold}>
+              + {ATTENDANCE_ADD_GUEST}
             </Text>
-            <Text preset="stat" style={styles.when}>
-              {summary.when}
+          </Pressable>
+        ) : null}
+      </View>
+
+      {confirmedCount === 0 ? (
+        <Text preset="small" color="muted" style={styles.empty}>
+          {ATTENDANCE_EMPTY}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  const renderItem = ({ item }: { item: TItem }) => {
+    const spacing = { marginTop: item.spaceBefore };
+    switch (item.type) {
+      case "colHead":
+        return (
+          <View style={[styles.colHead, spacing]}>
+            <Text preset="caption" color="muted" style={styles.colLabel}>
+              VEIO
             </Text>
-            <Text style={styles.bold}>{summary.place}</Text>
-            <View style={styles.capacity}>
-              <Text preset="stat" color="action" style={styles.capacityNum}>
-                {summary.confirmedCount}
+            {eventIsPaid ? (
+              <Text preset="caption" color="muted" style={styles.colLabel}>
+                PAGO
               </Text>
-              <Text preset="small" color="muted" style={styles.bold}>
-                {summary.capacityText.replace(/^\d+ /, "")}
-              </Text>
-            </View>
-          </View>
-
-          {nudgeCard ? <PresenceNudgeCard {...nudgeCard} /> : null}
-
-          {receiptQueue ? <ReceiptQueueBanner {...receiptQueue} /> : null}
-          {proReceiptEntry ? <ProReceiptEntry {...proReceiptEntry} /> : null}
-
-          {presentPayersText ? (
-            <Text preset="small" color="muted" style={styles.bold}>
-              {presentPayersText}
-            </Text>
-          ) : null}
-          {myCreditText ? (
-            <Text preset="small" color="muted" style={styles.bold}>
-              {myCreditText}
-            </Text>
-          ) : null}
-
-          {myAttendance ? (
-            <Button
-              title={myAttendance.title}
-              preset={myAttendance.preset}
-              onPress={myAttendance.onPress}
-              isLoading={myAttendance.isLoading}
-              accessibilityLabel={myAttendance.title}
-            />
-          ) : null}
-
-          {paymentCard ? <PaymentCard {...paymentCard} /> : null}
-
-          {selfPositionNotice ? (
-            <NoticeBanner
-              tone="warning"
-              isAlert
-              title={selfPositionNotice.title}
-              text={selfPositionNotice.text}
-              actionLabel={selfPositionNotice.actionLabel}
-              onAction={selfPositionNotice.onPress}
-            />
-          ) : null}
-          {pendingNotice ? (
-            <NoticeBanner
-              tone="warning"
-              isAlert
-              title={pendingNotice.title}
-              text={pendingNotice.text}
-            />
-          ) : null}
-
-          {sortNotice ? (
-            <View style={styles.sortNotice}>
-              <Text preset="small" color="muted">
-                {sortNotice.text}
-              </Text>
-              <Button
-                title={sortNotice.actionLabel}
-                preset="secondary"
-                onPress={sortNotice.onPress}
-                accessibilityLabel={sortNotice.actionLabel}
-              />
-            </View>
-          ) : null}
-
-          <View style={styles.sectionHead}>
-            <Text preset="h3">Confirmados · {confirmedCount}</Text>
-            {canAddGuest ? (
-              <Pressable
-                onPress={openGuest}
-                accessibilityRole="button"
-                accessibilityLabel={ATTENDANCE_ADD_GUEST}
-              >
-                <Text preset="small" color="action" style={styles.bold}>
-                  + {ATTENDANCE_ADD_GUEST}
-                </Text>
-              </Pressable>
             ) : null}
           </View>
-
-          {confirmedCount === 0 ? (
-            <Text preset="small" color="muted" style={styles.empty}>
-              {ATTENDANCE_EMPTY}
+        );
+      case "groupTitle":
+        return (
+          <Text
+            preset="small"
+            color={item.isPending ? "warning" : "muted"}
+            style={[styles.groupTitle, spacing]}
+          >
+            {item.text}
+          </Text>
+        );
+      case "row": {
+        return (
+          <View
+            style={[
+              styles.rowCard,
+              spacing,
+              item.isFirst ? styles.rowCardFirst : styles.rowDivider,
+              item.isLast && styles.rowCardLast,
+            ]}
+          >
+            <AttendanceRow
+              rowKey={item.row.key}
+              {...item.row.view}
+              {...rowHandlers}
+            />
+          </View>
+        );
+      }
+      case "sectionHead":
+        return (
+          <View style={[styles.sectionHeadItem, spacing]}>
+            <Text preset="h3">{item.text}</Text>
+          </View>
+        );
+      case "note":
+        return (
+          <Text preset="small" color="muted" style={[styles.note, spacing]}>
+            {ATTENDANCE_QUEUE_PAY_NOTE}
+          </Text>
+        );
+      case "cancelledToggle":
+        return (
+          <Pressable
+            onPress={toggleCancelled}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: item.isOpen }}
+            style={[styles.cancelledToggle, spacing]}
+          >
+            <Text preset="small" color="muted" style={styles.bold}>
+              {item.text}
             </Text>
-          ) : (
-            <>
-              {isAdmin ? (
-                <View style={styles.colHead}>
-                  <Text preset="caption" color="muted" style={styles.colLabel}>
-                    VEIO
-                  </Text>
-                  {eventIsPaid ? (
-                    <Text
-                      preset="caption"
-                      color="muted"
-                      style={styles.colLabel}
-                    >
-                      PAGO
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-              {confirmedGroups.map((group) => (
-                <View key={group.key} style={styles.group}>
-                  {showConfirmedGroupTitles ? (
-                    <Text
-                      preset="small"
-                      color={group.isPending ? "warning" : "muted"}
-                      style={styles.groupTitle}
-                    >
-                      {group.label} · {group.rows.length}
-                    </Text>
-                  ) : null}
-                  <View style={styles.listCard}>
-                    {group.rows.map(({ key, ...row }, index) => (
-                      <View
-                        key={key}
-                        style={index > 0 ? styles.rowDivider : undefined}
-                      >
-                        <AttendanceRow {...row} />
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              ))}
-            </>
-          )}
+          </Pressable>
+        );
+    }
+  };
 
-          {waitlistedRows.length > 0 ? (
-            <>
-              <View style={[styles.sectionHead, styles.sectionGap]}>
-                <Text preset="h3">
-                  {waitlistedTitle} · {waitlistedRows.length}
-                </Text>
-              </View>
-              <View style={styles.listCard}>
-                {waitlistedRows.map(({ key, ...row }, index) => (
-                  <View
-                    key={key}
-                    style={index > 0 ? styles.rowDivider : undefined}
-                  >
-                    <AttendanceRow {...row} />
-                  </View>
-                ))}
-              </View>
-              {isAdmin ? (
-                <Text preset="small" color="muted" style={styles.note}>
-                  {ATTENDANCE_QUEUE_PAY_NOTE}
-                </Text>
-              ) : null}
-            </>
-          ) : null}
-
-          {leftCount > 0 ? (
-            <>
-              <View style={[styles.sectionHead, styles.sectionGap]}>
-                <Text preset="h3">{sortLeftTitle(leftCount)}</Text>
-              </View>
-              {leftGroups.map((group) => (
-                <View key={group.key} style={styles.group}>
-                  {showLeftGroupTitles ? (
-                    <Text
-                      preset="small"
-                      color={group.isPending ? "warning" : "muted"}
-                      style={styles.groupTitle}
-                    >
-                      {group.label} · {group.rows.length}
-                    </Text>
-                  ) : null}
-                  <View style={styles.listCard}>
-                    {group.rows.map(({ key, ...row }, index) => (
-                      <View
-                        key={key}
-                        style={index > 0 ? styles.rowDivider : undefined}
-                      >
-                        <AttendanceRow {...row} />
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              ))}
-            </>
-          ) : null}
-
-          {cancelledCount > 0 ? (
-            <>
-              <Pressable
-                onPress={toggleCancelled}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: isCancelledOpen }}
-                style={styles.cancelledToggle}
-              >
-                <Text preset="small" color="muted" style={styles.bold}>
-                  Cancelados · {cancelledCount} {isCancelledOpen ? "↑" : "↓"}
-                </Text>
-              </Pressable>
-              {isCancelledOpen
-                ? cancelledGroups.map((group) => (
-                    <View key={group.key} style={styles.group}>
-                      {showCancelledGroupTitles ? (
-                        <Text
-                          preset="small"
-                          color={group.isPending ? "warning" : "muted"}
-                          style={styles.groupTitle}
-                        >
-                          {group.label} · {group.rows.length}
-                        </Text>
-                      ) : null}
-                      <View style={styles.listCard}>
-                        {group.rows.map(({ key, ...row }, index) => (
-                          <View
-                            key={key}
-                            style={index > 0 ? styles.rowDivider : undefined}
-                          >
-                            <AttendanceRow {...row} />
-                          </View>
-                        ))}
-                      </View>
-                    </View>
-                  ))
-                : null}
-            </>
-          ) : null}
-        </View>
-      )}
+  // lista virtualizada: não pode morar dentro do ScrollView do Screen
+  return (
+    <Screen title="Presença" canGoBack>
+      <FlatList
+        data={listItems}
+        keyExtractor={(item) => item.key}
+        renderItem={renderItem}
+        ListHeaderComponent={header}
+        ListFooterComponent={
+          <View style={{ height: theme.space[24] + listTail }} />
+        }
+        showsVerticalScrollIndicator={false}
+      />
     </Screen>
   );
 };
 
 const styles = StyleSheet.create({
-  content: {
-    gap: 12,
-    paddingBottom: theme.space[24],
-  },
+  header: { gap: 12 },
   sortNotice: { gap: 8 },
   summary: {
     gap: 4,
@@ -371,12 +324,15 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 10,
   },
-  sectionGap: { marginTop: 18 },
+  sectionHeadItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   colHead: {
     flexDirection: "row",
     justifyContent: "flex-end",
     gap: 8,
-    marginBottom: 4,
     paddingRight: 10,
   },
   colLabel: {
@@ -385,26 +341,26 @@ const styles = StyleSheet.create({
     fontFamily: "Manrope-ExtraBold",
     letterSpacing: 0.4,
   },
-  group: { gap: 2, marginBottom: 8 },
   groupTitle: {
     paddingTop: 8,
     paddingBottom: 6,
     fontFamily: "Manrope-Bold",
   },
-  listCard: {
-    borderRadius: theme.radius.card,
-    backgroundColor: theme.colors.surface,
-    overflow: "hidden",
+  // cada linha leva o pedaço do cartão: fundo e cantos só nas pontas do grupo
+  rowCard: { backgroundColor: theme.colors.surface },
+  rowCardFirst: {
+    borderTopLeftRadius: theme.radius.card,
+    borderTopRightRadius: theme.radius.card,
+  },
+  rowCardLast: {
+    borderBottomLeftRadius: theme.radius.card,
+    borderBottomRightRadius: theme.radius.card,
   },
   rowDivider: {
     borderTopWidth: 1,
     borderTopColor: theme.colors.divider,
   },
   empty: { marginBottom: 12 },
-  note: { marginTop: 4, marginBottom: 8, lineHeight: 17 },
-  cancelledToggle: {
-    marginTop: 16,
-    marginBottom: 8,
-    alignSelf: "flex-start",
-  },
+  note: { lineHeight: 17 },
+  cancelledToggle: { alignSelf: "flex-start" },
 });
