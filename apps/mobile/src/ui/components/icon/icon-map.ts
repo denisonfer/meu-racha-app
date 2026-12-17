@@ -15,8 +15,10 @@ import {
   Eye,
   EyeOff,
   Flag,
+  HandCoins,
   Info,
   LogOut,
+  Maximize2,
   Minus,
   Pencil,
   Plus,
@@ -74,6 +76,8 @@ export const iconMap = {
   receipt: Receipt,
   info: Info,
   "external-link": ExternalLink,
+  expand: Maximize2,
+  charge: HandCoins,
 } as const;
 
 export type TIconName = keyof typeof iconMap;

@@ -102,6 +102,15 @@ export default function AppLayout() {
         name="racha/[id]/event/[eventId]/bolinhas-reveal"
         options={{ gestureEnabled: false }}
       />
+      {/* sem arrastar para voltar: o gesto briga com a pinça do zoom */}
+      <Stack.Screen
+        name="racha/[id]/receipt/[receiptId]"
+        options={{ gestureEnabled: false }}
+      />
+      <Stack.Screen
+        name="racha/[id]/receipt/[receiptId]/undo"
+        options={BOTTOM_SHEET_SCREEN_OPTIONS}
+      />
       <Stack.Screen
         name="racha/[id]/event/[eventId]/match-goal"
         options={BOTTOM_SHEET_SCREEN_OPTIONS}

@@ -10,3 +10,4 @@ export * from "./season";
 export * from "./notification";
 export * from "./pix";
 export * from "./plan";
+export * from "./receipt";

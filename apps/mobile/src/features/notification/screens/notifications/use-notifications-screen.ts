@@ -116,7 +116,10 @@ function toItem(
   const when = relativeWhen(notice.createdAt, now);
   const status = rowStatus(notice);
   const isUnavailable = notificationIsUnavailable(notice.target);
-  const href = notificationHref(notice);
+  const href = notificationHref({
+    ...notice,
+    receiptId: notice.payload.receiptId ?? null,
+  });
   return {
     id: notice.id,
     family: notificationFamily(notice.kind),

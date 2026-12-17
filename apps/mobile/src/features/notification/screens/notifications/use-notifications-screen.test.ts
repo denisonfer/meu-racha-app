@@ -177,4 +177,41 @@ describe("notificationHref", () => {
       })
     ).toBeNull();
   });
+
+  // spec 26: o Aviso da aba leva o Dono à conferência
+  test("receipt_queued com receiptId abre a conferência", () => {
+    expect(
+      notificationHref({
+        kind: "receipt_queued",
+        target: "available",
+        rachaId: RACHA,
+        eventId: EVENT,
+        receiptId: "c1",
+      })
+    ).toBe(`/racha/${RACHA}/receipt/c1`);
+  });
+
+  test("receipt_queued sem receiptId não abre", () => {
+    expect(
+      notificationHref({
+        kind: "receipt_queued",
+        target: "available",
+        rachaId: RACHA,
+        eventId: EVENT,
+        receiptId: null,
+      })
+    ).toBeNull();
+  });
+
+  test("receipt_rejected abre a Presença do Evento", () => {
+    expect(
+      notificationHref({
+        kind: "receipt_rejected",
+        target: "available",
+        rachaId: RACHA,
+        eventId: EVENT,
+        receiptId: "c1",
+      })
+    ).toBe(attendance);
+  });
 });

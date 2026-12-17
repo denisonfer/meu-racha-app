@@ -30,7 +30,8 @@ import {
 } from "@meu-racha/domain";
 import type { Database } from "@/lib/database.types";
 import { supabase } from "@/lib/supabase";
-import { AVATAR_BUCKET } from "@/lib/storage-buckets";
+import type { TPickedImage } from "@/lib/image-picker";
+import { AVATAR_BUCKET, RECEIPT_BUCKET } from "@/lib/storage-buckets";
 import {
   TAttendanceList,
   TAttendancePerson,
@@ -59,6 +60,11 @@ import {
   TMatchListState,
   TRachaPixKey,
   TPayment,
+  TReceipt,
+  TReceiptDecision,
+  TReceiptFieldCheck,
+  TReceiptReason,
+  TReceiptStatus,
   TReminderHours,
 } from "./racha-types";
 import { attendancePaymentNote } from "./utils/racha-messages";
@@ -129,6 +135,20 @@ const RAISE_EXCEPTION_CODES = [
   "nobody_to_nudge",
   "event_started",
   "invalid_reminder_hours",
+  "receipt_unavailable",
+  "receipt_event_closed",
+  "receipt_event_free",
+  "receipt_no_pix_key",
+  "receipt_owner_not_pro",
+  "receipt_not_in_event",
+  "receipt_nothing_due",
+  "receipt_already_paid",
+  "receipt_open",
+  "receipt_daily_limit",
+  "receipt_bad_path",
+  "receipt_not_queued",
+  "receipt_paid_locked",
+  "receipt_pending",
 ];
 
 // o detail é texto com um array JSON de nomes; formato estranho não derruba a mensagem
@@ -735,7 +755,166 @@ async function getPayment(eventId: string): Promise<TPayment> {
     recipientName: row.recipient_name,
     pixKey: row.pix_key ?? null,
     pixKeyType: (row.pix_key_type ?? null) as TPixKeyType | null,
+    receiptBlockReason: row.receipt_block_reason ?? null,
+    receiptId: row.receipt_id ?? null,
+    receiptStatus: (row.receipt_status ?? null) as TReceiptStatus | null,
+    receiptsLeftToday: row.receipts_left_today,
   };
+}
+
+/** Sobe o print para `<profile_id>/<chave única>.jpg` e devolve o `object_path` para o `start_receipt`. */
+async function uploadReceipt(
+  profileId: string,
+  image: TPickedImage
+): Promise<string> {
+  const path = `${profileId}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+  const body = await (await fetch(image.uri)).arrayBuffer();
+  const { error } = await supabase.storage
+    .from(RECEIPT_BUCKET)
+    .upload(path, body, { contentType: image.mimeType });
+  if (error) throw new Error("network_error");
+  return path;
+}
+
+async function startReceipt(
+  eventId: string,
+  objectPath: string
+): Promise<string> {
+  const { data, error, status } = await supabase.rpc("start_receipt", {
+    p_event_id: eventId,
+    p_object_path: objectPath,
+  });
+  if (error) throw toCodedError(error, status);
+  return data;
+}
+
+type TReceiptJson = {
+  id: string;
+  status: TReceiptStatus;
+  // o check de payment_receipt.reason garante um dos valores da união
+  reason: TReceiptReason | null;
+  created_at: string;
+  object_path: string | null;
+  image_deleted_at: string | null;
+  expected: {
+    amount: number;
+    pix_key: string;
+    pix_key_type: TPixKeyType;
+    holder: string;
+  };
+  extraction: {
+    is_pix_receipt: boolean | null;
+    amount_cents: number | null;
+    paid_at: string | null;
+    is_scheduled: boolean | null;
+    payer_name: string | null;
+    recipient_name: string | null;
+    recipient_key: string | null;
+    recipient_document_masked: string | null;
+    recipient_institution: string | null;
+    end_to_end_id: string | null;
+    uncertain_fields: string[] | null;
+  } | null;
+  checks: {
+    fields: {
+      amount: TReceiptFieldCheck;
+      date: TReceiptFieldCheck;
+      recipient: TReceiptFieldCheck;
+      scheduled: TReceiptFieldCheck;
+      payer: TReceiptFieldCheck;
+      e2e_format: TReceiptFieldCheck;
+    };
+    first_reason: string | null;
+    is_unreadable: boolean;
+  } | null;
+  player: { id: string; name: string };
+  used_by: {
+    player_name?: string;
+    event_starts_on?: string;
+    other_racha?: boolean;
+  } | null;
+  event: { id: string; state: TReceipt["eventState"] };
+};
+
+async function getReceipt(receiptId: string): Promise<TReceipt> {
+  const { data, error, status } = await supabase.rpc("get_receipt", {
+    p_receipt_id: receiptId,
+  });
+  if (error) throw toCodedError(error, status);
+  // o tipo gerado é Json; o formato é o do get_receipt na migration
+  const r = data as unknown as TReceiptJson;
+  const x = r.extraction;
+  const c = r.checks;
+  return {
+    id: r.id,
+    status: r.status,
+    reason: r.reason ?? null,
+    createdAt: r.created_at,
+    objectPath: r.object_path ?? null,
+    imageDeletedAt: r.image_deleted_at ?? null,
+    expected: {
+      amount: r.expected.amount,
+      pixKey: r.expected.pix_key,
+      pixKeyType: r.expected.pix_key_type,
+      holder: r.expected.holder,
+    },
+    extraction: x && {
+      isPixReceipt: x.is_pix_receipt ?? null,
+      amountCents: x.amount_cents ?? null,
+      paidAt: x.paid_at ?? null,
+      isScheduled: x.is_scheduled ?? null,
+      payerName: x.payer_name ?? null,
+      recipientName: x.recipient_name ?? null,
+      recipientKey: x.recipient_key ?? null,
+      recipientDocumentMasked: x.recipient_document_masked ?? null,
+      recipientInstitution: x.recipient_institution ?? null,
+      endToEndId: x.end_to_end_id ?? null,
+      uncertainFields: x.uncertain_fields ?? [],
+    },
+    checks: c && {
+      fields: {
+        amount: c.fields.amount,
+        date: c.fields.date,
+        recipient: c.fields.recipient,
+        scheduled: c.fields.scheduled,
+        payer: c.fields.payer,
+        e2eFormat: c.fields.e2e_format,
+      },
+      firstReason: c.first_reason ?? null,
+      isUnreadable: c.is_unreadable,
+    },
+    player: r.player,
+    usedBy: r.used_by?.other_racha
+      ? { otherRacha: true }
+      : r.used_by?.player_name != null && r.used_by.event_starts_on != null
+        ? {
+            playerName: r.used_by.player_name,
+            eventStartsOn: r.used_by.event_starts_on,
+          }
+        : null,
+    eventId: r.event.id,
+    eventState: r.event.state,
+  };
+}
+
+/** A policy do bucket deixa só o Dono do Racha (e quem enviou) ler o print. */
+async function getReceiptImageUrl(objectPath: string): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from(RECEIPT_BUCKET)
+    .createSignedUrl(objectPath, 60 * 60);
+  if (error) throw new Error("network_error");
+  return data.signedUrl;
+}
+
+async function decideReceipt(
+  receiptId: string,
+  decision: TReceiptDecision
+): Promise<void> {
+  const { error, status } = await supabase.rpc("decide_receipt", {
+    p_receipt_id: receiptId,
+    p_decision: decision,
+  });
+  if (error) throw toCodedError(error, status);
 }
 
 async function setRachaReminderHours(
@@ -857,8 +1036,28 @@ async function listEventAttendance(eventId: string): Promise<TAttendanceList> {
       isSuperStar: row.is_super_star,
       paymentNote: attendancePaymentNote(
         row.credit_applied_amount ?? null,
-        row.cash_paid_amount ?? null
+        row.cash_paid_amount ?? null,
+        {
+          paidViaReceipt: row.paid_via_receipt ?? false,
+          openStatus:
+            row.open_receipt_status === "reading" ||
+            row.open_receipt_status === "queued"
+              ? row.open_receipt_status
+              : null,
+          openSentAt: row.open_receipt_sent_at ?? null,
+          payerName: row.receipt_payer_name ?? null,
+          personName: row.display_name,
+        }
       ),
+      paidViaReceipt: row.paid_via_receipt ?? false,
+      openReceiptStatus:
+        row.open_receipt_status === "reading" ||
+        row.open_receipt_status === "queued"
+          ? row.open_receipt_status
+          : null,
+      openReceiptSentAt: row.open_receipt_sent_at ?? null,
+      receiptId: row.receipt_id ?? null,
+      receiptPayerName: row.receipt_payer_name ?? null,
       creditBalance: row.credit_balance ?? null,
     };
   });
@@ -1554,6 +1753,11 @@ export const rachaApi = {
   updateEvent,
   getRachaPixKey,
   getPayment,
+  uploadReceipt,
+  startReceipt,
+  getReceipt,
+  getReceiptImageUrl,
+  decideReceipt,
   setRachaReminderHours,
   nudgeEventPresence,
   getPresenceNudge,

@@ -108,6 +108,12 @@ export function notificationText(n: TNotification): string {
         : "Falta sua resposta";
       return `${lead}: racha de ${civilPhrase(n.payload.eventDate)}, ${formatClock(n.payload.eventTime)}, na ${n.payload.place}`;
     }
+    case "receipt_queued":
+      if (!n.payload.playerName) throw invalid();
+      return `${n.payload.playerName} enviou um comprovante para conferir`;
+    case "receipt_rejected":
+      if (n.payload.amountCents === undefined) throw invalid();
+      return `O Dono não encontrou seu PIX de ${applyBrlMask(String(n.payload.amountCents))} no ${n.rachaName}. Fale com o Dono do Racha.`;
     default: {
       const unreachable: never = n.kind;
       return unreachable;
@@ -137,6 +143,8 @@ export function notificationFamily(
     case "conduction_taken":
       return "team";
     case "credit_created":
+    case "receipt_queued":
+    case "receipt_rejected":
       return "money";
     default: {
       const unreachable: never = kind;

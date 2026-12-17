@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useToast } from "@/ui/components";
 import { useSession } from "@/features/auth";
+import { PRO_IOS_UNAVAILABLE, purchaseAvailable } from "@/features/plan";
 import type { TAttendanceRowAction } from "../../components/attendance-row";
 import { useConfirmAttendance } from "../../hooks/use-confirm-attendance";
 import {
@@ -33,6 +34,8 @@ import {
 import { attendanceCta } from "../../utils/attendance-cta";
 import { brasiliaNow } from "../../utils/brasilia-now";
 import { eventKicker } from "../../utils/racha-labels";
+import { isPaidLocked } from "../../utils/attendance-paid-lock";
+import { paymentView } from "../../utils/payment-view";
 import { showsPresenceNudge } from "../../utils/presence-nudge";
 import {
   ACTION_FAILED,
@@ -50,6 +53,15 @@ import {
   ATTENDANCE_PRESENT_PAYERS,
   ATTENDANCE_QUEUE_PAY_NOTE,
   ATTENDANCE_WAITLISTED,
+  RECEIPT_AWAITING_OWNER,
+  RECEIPT_PAID_LOCKED_A11Y,
+  RECEIPT_QUEUE_ADMIN_HINT,
+  RECEIPT_QUEUE_OWNER_HINT,
+  RECEIPT_REVIEW,
+  RECEIPT_VIEW,
+  receiptErrorMessage,
+  receiptQueueText,
+  receiptReviewA11y,
   POSITION_DETAIL_COMPLETE,
   POSITION_DETAIL_PRESENCE_TEXT,
   POSITION_DETAIL_SELF_TITLE,
@@ -59,6 +71,9 @@ import {
   SORT_VIEW_TEAMS,
   SORT_WAITING_TITLE,
 } from "../../utils/racha-messages";
+
+// a regra pura mora em utils (testável sem React Native); sai daqui por pedido da spec
+export { isPaidLocked };
 
 function attendanceErrorMessage(code: string): string {
   switch (code) {
@@ -72,9 +87,16 @@ function attendanceErrorMessage(code: string): string {
       return ATTENDANCE_CREDIT_ALREADY_USED;
     case "monthly_price_required":
       return ATTENDANCE_MONTHLY_PRICE_REQUIRED;
+    case "receipt_paid_locked":
+      return receiptErrorMessage(new Error(code));
     default:
       return ACTION_FAILED;
   }
+}
+
+function withAwaitingOwner(note: string | null, isAwaiting: boolean) {
+  if (!isAwaiting) return note;
+  return note ? `${note} · ${RECEIPT_AWAITING_OWNER}` : RECEIPT_AWAITING_OWNER;
 }
 
 function formatPosition(person: TAttendancePerson): string {
@@ -151,6 +173,7 @@ export function useAttendanceScreen() {
 
   const isAdmin =
     racha != null && (racha.role === "OWNER" || racha.role === "ADMIN");
+  const isOwner = racha?.role === "OWNER";
   const canMonthlyPass = isAdmin && racha?.monthlyPrice != null && !isFinished;
 
   // o Evento encerrado some da lista aberta; a regra do Racha é a melhor pista
@@ -209,6 +232,28 @@ export function useAttendanceScreen() {
     section: TAttendanceSection
   ): TAttendanceRowAction[] => {
     const actions: TAttendanceRowAction[] = [];
+
+    // só o Dono recebe o id do comprovante; o Admin não tem ação aqui
+    if (
+      isOwner &&
+      person.receiptId &&
+      (section === "confirmed" || section === "waitlisted")
+    ) {
+      const receiptId = person.receiptId;
+      if (person.openReceiptStatus === "queued") {
+        actions.push({
+          label: RECEIPT_REVIEW,
+          accessibilityLabel: receiptReviewA11y(person.name),
+          onPress: () => router.push(`/racha/${id}/receipt/${receiptId}`),
+        });
+      } else if (person.paidViaReceipt && person.isPaidEffective) {
+        actions.push({
+          label: RECEIPT_VIEW,
+          accessibilityLabel: `${RECEIPT_VIEW} de ${person.name}`,
+          onPress: () => router.push(`/racha/${id}/receipt/${receiptId}`),
+        });
+      }
+    }
 
     if (
       isAdmin &&
@@ -296,7 +341,7 @@ export function useAttendanceScreen() {
     const showChecks =
       isAdmin && (section === "confirmed" || section === "left");
     const showPaid = showChecks && !!event?.isPaid;
-    const isPaidLocked = person.isMonthlyPass && person.isPaidEffective;
+    const paidLocked = isPaidLocked(person, isOwner);
     const target = targetOf(person);
     const actions = buildActions(person, section);
 
@@ -316,15 +361,17 @@ export function useAttendanceScreen() {
             ? ("monthly" as const)
             : null,
       positionText: formatPosition(person),
-      paymentNote:
+      paymentNote: withAwaitingOwner(
         person.paymentNote ??
-        (section === "waitlisted" &&
-        (event?.isPaid || (isFinished && !!racha?.isPaid)) &&
-        !person.isPaidEffective
-          ? ATTENDANCE_QUEUE_PAY_NOTE
-          : person.creditBalance != null && person.creditBalance > 0
-            ? ATTENDANCE_CREDIT_BALANCE(person.creditBalance)
-            : null),
+          (section === "waitlisted" &&
+          (event?.isPaid || (isFinished && !!racha?.isPaid)) &&
+          !person.isPaidEffective
+            ? ATTENDANCE_QUEUE_PAY_NOTE
+            : person.creditBalance != null && person.creditBalance > 0
+              ? ATTENDANCE_CREDIT_BALANCE(person.creditBalance)
+              : null),
+        !isOwner && person.openReceiptStatus === "queued"
+      ),
       queuePosition: section === "waitlisted" ? person.queuePosition : null,
       stars: person.stars,
       isSuperStar: person.isSuperStar,
@@ -333,7 +380,11 @@ export function useAttendanceScreen() {
       didAttend: person.didAttend,
       isPaid: person.isPaidEffective,
       showPaid,
-      isPaidLocked,
+      isPaidLocked: paidLocked,
+      paidLockedLabel:
+        paidLocked && person.paidViaReceipt
+          ? RECEIPT_PAID_LOCKED_A11Y
+          : undefined,
       isAttendedDisabled: false,
       isPaidDisabled: false,
       isChecksBusy: busyKey !== null,
@@ -348,11 +399,17 @@ export function useAttendanceScreen() {
               )
           : undefined,
       onPaidChange:
-        showPaid && target && !isPaidLocked
-          ? (paid: boolean) =>
+        showPaid && target && !paidLocked
+          ? (paid: boolean) => {
+              // desmarcar o pago de origem comprovante passa pela folha do Dono
+              if (!paid && person.paidViaReceipt && person.receiptId) {
+                router.push(`/racha/${id}/receipt/${person.receiptId}/undo`);
+                return;
+              }
               void runCheck(busyKeyOf("paid", person), () =>
                 admin.setAttendancePaid({ target, paid })
-              )
+              );
+            }
           : undefined,
     };
   };
@@ -390,18 +447,31 @@ export function useAttendanceScreen() {
   const isMeCountedPending =
     isMePending && me !== undefined && confirmed.includes(me);
 
-  // o cartão só existe para quem ainda deve: o Dono recebe, não paga
+  // o cartão só existe para quem ainda deve: o Dono recebe, não paga. Pago pelo
+  // comprovante também fica, para mostrar de onde veio o pago (CPA10)
   const showPayment =
     !!event?.isPaid &&
     (event.status === "upcoming" || event.status === "active") &&
     racha?.role !== "OWNER" &&
     (me?.status === "confirmed" || me?.status === "waitlisted") &&
-    !me.isPaidEffective;
+    (!me.isPaidEffective || me.paidViaReceipt);
   const payment = usePayment(id, eventId, showPayment).data;
+
+  const paymentCardState = payment
+    ? paymentView(payment).receiptCard
+    : "hidden";
 
   // sem timer: o cartão some no primeiro render depois do início, e a RPC recusa
   const showNudge = showsPresenceNudge(racha?.role, event, brasiliaNow());
   const nudge = usePresenceNudge(id, eventId, showNudge).data;
+
+  // a fila é dos comprovantes que o Dono ainda não decidiu; o Admin só a vê
+  const queued = people.filter(
+    (person) => person.openReceiptStatus === "queued"
+  );
+  const firstQueuedId = queued.find((person) => person.receiptId)?.receiptId;
+  const canLearnPro =
+    isOwner && !racha?.ownerIsPro && !isFinished && !!event?.isPaid;
 
   const myCta =
     isFinished || sortConfirmed ? null : attendanceCta(event?.myStatus ?? null);
@@ -481,13 +551,35 @@ export function useAttendanceScreen() {
         }
       : null,
     paymentCard:
-      showPayment && payment && !payment.isPaid && !payment.isOwner
+      showPayment &&
+      payment &&
+      !payment.isOwner &&
+      paymentCardState !== "hidden"
         ? {
+            state: paymentCardState,
             amountDue: payment.amountDue,
+            dailyPrice: payment.dailyPrice,
             hasCredit: payment.amountDue < payment.dailyPrice,
             onPress: () => router.push(`/racha/${id}/event/${eventId}/pay`),
           }
         : null,
+    receiptQueue:
+      isAdmin && queued.length > 0
+        ? {
+            text: receiptQueueText(queued.length),
+            hint: isOwner ? RECEIPT_QUEUE_OWNER_HINT : RECEIPT_QUEUE_ADMIN_HINT,
+            onPress:
+              isOwner && firstQueuedId
+                ? () => router.push(`/racha/${id}/receipt/${firstQueuedId}`)
+                : undefined,
+          }
+        : null,
+    proReceiptEntry: canLearnPro
+      ? {
+          unavailableText: purchaseAvailable() ? null : PRO_IOS_UNAVAILABLE,
+          onOpenPro: () => router.push("/settings/pro"),
+        }
+      : null,
     nudgeCard:
       showNudge && nudge
         ? {

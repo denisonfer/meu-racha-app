@@ -407,6 +407,10 @@ verify_jwt = false
 [functions.revenuecat-sync]
 verify_jwt = false
 
+# Quem chama é o banco (pg_net), sem JWT: a função confere o x-receipt-secret.
+[functions.read-receipt]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

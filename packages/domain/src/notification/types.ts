@@ -14,6 +14,8 @@ export const NOTIFICATION_KINDS = [
   "waitlist_promoted",
   "credit_created",
   "presence_reminder",
+  "receipt_queued",
+  "receipt_rejected",
 ] as const;
 
 export type TNotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -58,6 +60,8 @@ export type TNotificationPayload = {
   role?: TNotificationRole;
   amountCents?: number;
   validUntil?: string;
+  receiptId?: string;
+  playerName?: string;
   change?: TNotificationChange;
 };
 

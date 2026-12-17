@@ -5,10 +5,12 @@ import {
   YELLOW_OUT_MIN,
   MIN_AGE_MAX,
   MIN_AGE_MIN,
+  nameMatches,
   namesLine,
   RACHA_NAME_MIN,
   visibleScorers,
 } from "@meu-racha/domain";
+import type { TReceiptReason } from "../racha-types";
 import { joinNames } from "./sort-view";
 
 /**
@@ -160,6 +162,10 @@ export const PAY_QR_FAILED_TEXT = "Use o código abaixo no app do banco.";
 export const PAY_PAID_TITLE = "Diária paga";
 export const PAY_PAID_TEXT =
   "O organizador marcou o seu pagamento. Nada a fazer.";
+export const PAY_PAID_VIA_RECEIPT_TEXT =
+  "Seu comprovante foi aceito e o pagamento está registrado. Nada a fazer.";
+export const payPaidText = (viaReceipt: boolean) =>
+  viaReceipt ? PAY_PAID_VIA_RECEIPT_TEXT : PAY_PAID_TEXT;
 export const PAY_ROW_DAILY = "Diária";
 export const PAY_ROW_CREDIT = "Crédito";
 export const PAY_ERROR_TITLE = "Não deu pra abrir o pagamento";
@@ -889,11 +895,51 @@ export const yearMonthLong = (yearMonth: string): string => {
 export const monthlyPassChipLabel = (yearMonth: string) =>
   `Mensalista · ${yearMonthLong(yearMonth)}`;
 
-/** Ex.: `R$ 15 crédito + R$ 10` — valores em reais inteiros do fato. */
+// Brasil sem horário de verão desde 2019: São Paulo é UTC−3 fixo, sem depender de Intl no Hermes
+const SAO_PAULO_OFFSET_MS = -3 * 60 * 60 * 1000;
+
+/** `2026-12-09T22:44:00Z` → `19:44` (São Paulo). */
+export const receiptSentTime = (iso: string): string => {
+  const date = new Date(new Date(iso).getTime() + SAO_PAULO_OFFSET_MS);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+};
+
+/** `2026-12-09T22:44:00Z` → `09/12` (São Paulo). */
+export const receiptSentDate = (iso: string): string => {
+  const date = new Date(new Date(iso).getTime() + SAO_PAULO_OFFSET_MS);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getUTCDate())}/${pad(date.getUTCMonth() + 1)}`;
+};
+
+export type TReceiptNoteInput = {
+  paidViaReceipt: boolean;
+  openStatus: "reading" | "queued" | null;
+  openSentAt: string | null;
+  /** Só o Dono recebe o nome lido; para os outros chega nulo. */
+  payerName: string | null;
+  personName: string;
+};
+
+/**
+ * Ex.: `R$ 15 crédito + R$ 10` — valores em reais inteiros do fato.
+ * Com comprovante, a nota dele vence: em aberto, "enviado às {hora}"; pago por
+ * ele, "via comprovante" (e, ao Dono, quem fez o PIX quando não é a pessoa).
+ */
 export const attendancePaymentNote = (
   creditApplied: number | null,
-  cashPaid: number | null
+  cashPaid: number | null,
+  receipt?: TReceiptNoteInput
 ): string | null => {
+  if (receipt?.openStatus && receipt.openSentAt) {
+    return `Comprovante enviado às ${receiptSentTime(receipt.openSentAt)}`;
+  }
+  if (receipt?.paidViaReceipt) {
+    return receipt.payerName &&
+      !nameMatches(receipt.payerName, receipt.personName)
+      ? `via comprovante · PIX feito por ${receipt.payerName}`
+      : "via comprovante";
+  }
   const parts: string[] = [];
   if (creditApplied != null && creditApplied > 0) {
     parts.push(`R$ ${creditApplied} crédito`);
@@ -1221,3 +1267,178 @@ export const NUDGE_SENT = "Aviso enviado";
 export const NUDGE_CONFIRM_MESSAGE =
   "Quem ainda não respondeu recebe um aviso pedindo a resposta.";
 export const NUDGE_CONFIRM_BUSY = "Avisando";
+
+// --- Comprovante ---
+/** Mesmo teto do banco (`receipt_daily_limit`): 5 envios por dia. */
+export const RECEIPT_DAILY_LIMIT = 5;
+export const RECEIPT_SECTION_TITLE = "Já fez o PIX?";
+export const RECEIPT_SECTION_TEXT =
+  "Envie o print do comprovante. Quando ele bate com a diária, o pagamento é registrado na hora.";
+export const RECEIPT_LIMIT_TEXT = `Você já enviou ${RECEIPT_DAILY_LIMIT} comprovantes hoje. Tente amanhã ou fale com o Dono.`;
+export const RECEIPT_SEND = "Enviar comprovante";
+export const RECEIPT_PREVIEW_HINT =
+  "Confira se aparecem o valor, a data e o ID da transação.";
+export const RECEIPT_SEND_CONFIRM = "Enviar";
+export const RECEIPT_CHANGE_IMAGE = "Trocar imagem";
+export const RECEIPT_READING_TITLE = "Lendo o comprovante";
+export const RECEIPT_READING_TEXT = "Leva até 15 segundos.";
+export const RECEIPT_READING_LEAVE =
+  "Pode sair desta tela. O resultado aparece em Seu pagamento, na Presença.";
+export const RECEIPT_BACK_TO_ATTENDANCE = "Voltar à Presença";
+export const RECEIPT_APPROVED_TITLE = "Pagamento registrado";
+export const RECEIPT_APPROVED_TEXT =
+  "O Dono confere o recebimento na conta dele e pode desfazer.";
+export const RECEIPT_QUEUED_TITLE = "Comprovante enviado. O Dono vai conferir.";
+export const RECEIPT_QUEUED_TEXT =
+  "Não precisa enviar de novo. Quando o Dono conferir, Seu pagamento, na Presença, muda.";
+export const RECEIPT_SLOW_TITLE = "Recebemos seu comprovante.";
+export const RECEIPT_SLOW_TEXT =
+  "A leitura está levando mais que o normal. O resultado aparece em Seu pagamento, na Presença. Não precisa enviar de novo.";
+export const RECEIPT_UNREADABLE_TITLE = "Não conseguimos ler este comprovante.";
+export const RECEIPT_UNREADABLE_TEXT =
+  "Envie um print em que apareçam o valor, a data e o ID da transação.";
+export const RECEIPT_SEND_OTHER = "Enviar outra imagem";
+export const RECEIPT_BACK = "Voltar";
+export const RECEIPT_FAILED_TEXT =
+  "Não foi possível enviar. Confira a internet e tente de novo.";
+export const RECEIPT_RETRY = "Tentar de novo";
+
+export const PAY_CARD_RECEIPT_SENT = "Comprovante enviado";
+export const PAY_CARD_AWAITING_OWNER = "Aguardando o Dono conferir";
+export const PAY_CARD_PAID_VIA_RECEIPT = "pago pelo comprovante";
+
+export const receiptQueueText = (count: number) =>
+  count === 1
+    ? "1 comprovante para conferir"
+    : `${count} comprovantes para conferir`;
+export const RECEIPT_QUEUE_OWNER_HINT = "O que bateu já está marcado.";
+export const RECEIPT_QUEUE_ADMIN_HINT =
+  "Só o Dono confere. O Pagou manual continua com você.";
+export const RECEIPT_PRO_ENTRY = "Receba os comprovantes pelo app.";
+export const RECEIPT_REVIEW = "Conferir";
+export const RECEIPT_VIEW = "Ver comprovante";
+export const RECEIPT_AWAITING_OWNER = "Aguardando o Dono";
+export const RECEIPT_PAID_LOCKED_A11Y =
+  "Pagou, pelo comprovante. Só o Dono desfaz.";
+export const receiptReviewA11y = (name: string) =>
+  `Conferir o comprovante de ${name}`;
+
+export const RECEIPT_PAYER_BY = "PIX feito por";
+export const RECEIPT_READ_TITLE = "O que o app leu";
+export const RECEIPT_MARK_PAID = "Marcar pago";
+export const RECEIPT_NOT_RECEIVED = "Não recebi";
+export const RECEIPT_UNDO = "Desfazer pago";
+export const RECEIPT_ZOOM_HINT = "Afaste ou aproxime dois dedos para dar zoom.";
+export const RECEIPT_IMAGE_DELETED_TITLE = "A imagem foi apagada";
+export const RECEIPT_IMAGE_DELETED_TEXT =
+  "Os comprovantes ficam guardados por 30 dias. Ficou o que o app leu.";
+export const RECEIPT_ALL_MATCHED = (date: string, time: string) =>
+  `Tudo bateu. Pago marcado sozinho em ${date}, às ${time}.`;
+export const receiptReasonText = (
+  reason: TReceiptReason,
+  name: string
+): string => {
+  switch (reason) {
+    case "amount":
+      return "O valor é diferente da diária. Pode ser um PIX para mais de uma pessoa.";
+    case "date":
+      return "A data do PIX está fora da janela deste Evento.";
+    case "recipient":
+      return "O recebedor não bate com a chave do Evento.";
+    case "scheduled":
+      return `${name} enviou um comprovante de agendamento. Marque pago quando o dinheiro cair.`;
+    case "payer_is_member":
+      return "O PIX foi feito por outro membro do Racha.";
+    case "id_format":
+      return "O ID de transação não tem o formato de um PIX.";
+    case "id_used":
+      return "Este ID de transação já foi usado em outro pagamento.";
+    case "changed":
+      return "A situação de quem enviou mudou durante a leitura. Confira antes de marcar pago.";
+    case "unreadable_twice":
+      return "Não deu para ler o comprovante nas duas tentativas. Confira a imagem.";
+    case "read_failed":
+      return "A leitura falhou. Confira a imagem antes de marcar pago.";
+    case "manual_review":
+      return "Este comprovante pede a sua conferência. Confira antes de marcar pago.";
+  }
+};
+export const receiptUndoTitle = (name: string) => `Desfazer o pago de ${name}?`;
+export const receiptUndoText = (name: string) =>
+  `${name} volta a ver o Pagar nesta diária.`;
+export const receiptNotReceivedToast = (name: string) =>
+  `Pronto. ${name} volta a ver o Pagar.`;
+export const receiptMarkedPaidToast = (name: string) =>
+  `Pago marcado para ${name}.`;
+export const receiptKeptUntilText = (date: string) =>
+  `O comprovante fica guardado até ${date}.`;
+export const RECEIPT_UNDO_BUSY = "Desfazendo";
+export const RECEIPT_REVIEW_TITLE = "Conferir comprovante";
+export const RECEIPT_ZOOM = "Ampliar";
+export const RECEIPT_ZOOM_A11Y = "Ver o comprovante em tela cheia";
+export const RECEIPT_IMAGE_A11Y = "Print do comprovante";
+export const RECEIPT_LOADING_A11Y = "Carregando comprovante";
+export const RECEIPT_LOAD_FAILED_TITLE = "Não deu pra abrir o comprovante";
+export const RECEIPT_LOAD_FAILED_TEXT = "Confira a internet e tente de novo.";
+export const RECEIPT_FIELD_AMOUNT = "Valor";
+export const RECEIPT_FIELD_DATE = "Data e hora";
+export const RECEIPT_FIELD_RECIPIENT = "Recebedor";
+export const RECEIPT_FIELD_ID = "ID";
+export const RECEIPT_FIELD_NOT_READ = "Não lido";
+export const RECEIPT_FIELD_OK_A11Y = "Bateu";
+export const RECEIPT_FIELD_DIVERGED_A11Y = "Não bateu";
+export const receiptExpectedAmount = (amount: number) =>
+  `esperado R$ ${amount}`;
+export const RECEIPT_EXPECTED_DATE = "esperado: na janela do Evento";
+export const RECEIPT_EXPECTED_NOT_SCHEDULED = "esperado: feito até hoje";
+export const receiptScheduledFor = (date: string) => `Agendado para ${date}`;
+export const receiptExpectedRecipient = (holder: string) =>
+  `esperado ${holder}`;
+export const RECEIPT_EXPECTED_ID_FORMAT = "esperado: ID de um PIX";
+export const receiptIdUsedBy = (
+  name: string,
+  rachaName: string,
+  date: string
+) => `já usado por ${name} · ${rachaName}, ${date}`;
+export const RECEIPT_ID_USED_OTHER_RACHA = "já usado em outro Racha";
+
+export const receiptErrorMessage = (error: unknown): string => {
+  switch (error instanceof Error ? error.message : "") {
+    case "receipt_daily_limit":
+      return RECEIPT_LIMIT_TEXT;
+    case "receipt_open":
+      return "Você já enviou um comprovante. Aguarde o resultado.";
+    case "receipt_already_paid":
+      return "Seu pagamento já está registrado.";
+    case "receipt_not_in_event":
+      return "Só quem está confirmado ou na espera pode enviar comprovante.";
+    case "receipt_nothing_due":
+      return "Não há nada a pagar nesta diária.";
+    case "receipt_no_pix_key":
+      return PAY_NO_KEY_TITLE;
+    case "receipt_event_closed":
+      return "Este Evento já não recebe comprovantes.";
+    case "receipt_event_free":
+      return "Este Evento é grátis.";
+    case "receipt_owner_not_pro":
+    case "receipt_unavailable":
+      return "O envio de comprovante não está disponível agora.";
+    case "receipt_bad_path":
+      return RECEIPT_FAILED_TEXT;
+    case "receipt_not_queued":
+      return "Este comprovante já foi decidido.";
+    case "receipt_paid_locked":
+      return "Esse pago veio de um comprovante. Só o Dono desfaz.";
+    case "receipt_pending":
+      return "Há comprovantes para conferir. Decida antes de passar o Racha.";
+    // o desfazer passa pelo set_attendance_paid da Presença
+    case "credit_already_used":
+      return ATTENDANCE_CREDIT_ALREADY_USED;
+    case "mensalista_paid":
+      return ATTENDANCE_MENSALISTA_PAID;
+    case "not_confirmed":
+      return ATTENDANCE_NOT_CONFIRMED;
+    default:
+      return ACTION_FAILED;
+  }
+};

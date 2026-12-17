@@ -5,6 +5,8 @@ export type TNotificationHrefInput = {
   target: TNotificationTarget;
   rachaId: string;
   eventId: string | null;
+  // o payload do Aviso da aba e o `receipt_id` do push chegam aqui
+  receiptId?: string | null;
 };
 
 const GONE_TARGETS: readonly TNotificationTarget[] = [
@@ -32,7 +34,11 @@ export function notificationHref(
     case "event_created":
     case "waitlist_promoted":
       return `/racha/${notice.rachaId}`;
+    case "receipt_queued":
+      if (!notice.receiptId) return null;
+      return `/racha/${notice.rachaId}/receipt/${notice.receiptId}`;
     case "presence_reminder":
+    case "receipt_rejected":
       if (!notice.eventId) return null;
       return `/racha/${notice.rachaId}/event/${notice.eventId}/attendance`;
     case "sort_confirmed":

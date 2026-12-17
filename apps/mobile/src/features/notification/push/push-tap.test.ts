@@ -27,6 +27,22 @@ describe("handlePushTap", () => {
     expect(d.done).toHaveBeenCalledTimes(1);
   });
 
+  test("receipt_queued com receipt_id abre a conferência", async () => {
+    const d = deps(async () => ({
+      kind: "receipt_queued",
+      target: "available",
+      rachaId: "r1",
+      eventId: "e1",
+      receiptId: "c1",
+    }));
+    await handlePushTap(
+      { responseId: "a", notificationId: "n1" },
+      new Set(),
+      d
+    );
+    expect(d.navigate).toHaveBeenCalledWith("/racha/r1/receipt/c1");
+  });
+
   test("destino nulo vai para a aba Avisos", async () => {
     const d = deps(async () => ({ ...sortNotice, target: "racha_deleted" }));
     await handlePushTap(

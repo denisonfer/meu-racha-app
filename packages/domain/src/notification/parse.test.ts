@@ -16,6 +16,8 @@ const COMPLETE = {
     role: "ADMIN",
     amount_cents: 2000,
     valid_until: "2026-04-09",
+    receipt_id: "55555555-5555-5555-5555-555555555555",
+    player_name: "Carlos",
     change: {
       date: "2026-10-11",
       time: "17:00",
@@ -56,6 +58,8 @@ describe("parseNotifications", () => {
           role: "ADMIN",
           amountCents: 2000,
           validUntil: "2026-04-09",
+          receiptId: "55555555-5555-5555-5555-555555555555",
+          playerName: "Carlos",
           change: {
             date: "2026-10-11",
             time: "17:00",

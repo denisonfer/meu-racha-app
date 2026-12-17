@@ -73,6 +73,8 @@ const openedNotificationSchema = z.object({
   kind: z.string(),
   racha_id: z.string(),
   event_id: z.string().nullable(),
+  // só o receipt_queued traz; o banco omite a chave nos outros
+  receipt_id: z.string().nullable().optional(),
   target: z.string(),
 });
 
@@ -82,6 +84,7 @@ export type TOpenedNotification =
       target: TNotification["target"];
       rachaId: string;
       eventId: string | null;
+      receiptId: string | null;
     }
   | { kind: "unknown" };
 
@@ -94,13 +97,19 @@ const isOneOf = <T extends string>(
 export function toOpenedNotification(data: unknown): TOpenedNotification {
   const parsed = openedNotificationSchema.safeParse(data);
   if (!parsed.success) throw new Error(NOTIFICATION_PAYLOAD_INVALID);
-  const { kind, target, racha_id, event_id } = parsed.data;
+  const { kind, target, racha_id, event_id, receipt_id } = parsed.data;
   if (
     !isOneOf(NOTIFICATION_KINDS, kind) ||
     !isOneOf(NOTIFICATION_TARGETS, target)
   )
     return { kind: "unknown" };
-  return { kind, target, rachaId: racha_id, eventId: event_id };
+  return {
+    kind,
+    target,
+    rachaId: racha_id,
+    eventId: event_id,
+    receiptId: receipt_id ?? null,
+  };
 }
 
 // marca só este Aviso como visto e devolve o destino calculado agora

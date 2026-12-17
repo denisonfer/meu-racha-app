@@ -1,5 +1,6 @@
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { RECEIPT_QUALITY, receiptResizeTarget } from "./receipt-resize";
 
 export type TPickedImage = {
   uri: string;
@@ -38,6 +39,38 @@ export async function pickAvatar(): Promise<TPickedImage | null> {
   const saved = await rendered.saveAsync({
     format: SaveFormat.JPEG,
     compress: AVATAR_QUALITY,
+  });
+
+  return {
+    uri: saved.uri,
+    mimeType: "image/jpeg",
+    width: saved.width,
+    height: saved.height,
+  };
+}
+
+/** Galeria → JPEG com o lado maior em 1600 px, sem recorte. null quando a pessoa cancela. */
+export async function pickReceipt(): Promise<TPickedImage | null> {
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ["images"],
+    allowsEditing: false,
+    quality: 1,
+  });
+
+  if (result.canceled) return null;
+  const asset = result.assets[0];
+  if (!asset) return null;
+
+  // sempre regrava em JPEG: a galeria pode devolver HEIC ou PNG e o bucket só aceita JPEG
+  const target = receiptResizeTarget(asset.width, asset.height);
+  const context = ImageManipulator.manipulate(asset.uri);
+  const rendered = await (
+    target ? context.resize(target) : context
+  ).renderAsync();
+
+  const saved = await rendered.saveAsync({
+    format: SaveFormat.JPEG,
+    compress: RECEIPT_QUALITY,
   });
 
   return {

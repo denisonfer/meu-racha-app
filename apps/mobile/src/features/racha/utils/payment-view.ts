@@ -11,11 +11,38 @@ export type TPaymentView = {
   creditLeft: number;
   rows: TPaymentRow[];
   brCode: string | null;
+  /** Seção "Já fez o PIX?": o teto mostra o aviso no lugar do botão. */
+  receiptSection: "available" | "limit" | "hidden";
+  /** Cartão "Seu pagamento": `hidden` é o pago manual, como hoje. */
+  receiptCard: "default" | "awaitingOwner" | "paidViaReceipt" | "hidden";
 };
+
+type TReceiptState = Pick<TPaymentView, "receiptSection" | "receiptCard">;
 
 const reais = (value: number) => `R$ ${value}`;
 
+function receiptState(payment: TPayment): TReceiptState {
+  const { receiptBlockReason: reason, receiptStatus: status } = payment;
+  const receiptSection =
+    reason == null
+      ? "available"
+      : reason === "receipt_daily_limit"
+        ? "limit"
+        : "hidden";
+  // o banco devolve o status do último envio mesmo depois de decidido: só conta
+  // quando o pago veio dele
+  const receiptCard = payment.isPaid
+    ? status === "approved" || status === "confirmed"
+      ? "paidViaReceipt"
+      : "hidden"
+    : status === "reading" || status === "queued"
+      ? "awaitingOwner"
+      : "default";
+  return { receiptSection, receiptCard };
+}
+
 export function paymentView(payment: TPayment): TPaymentView {
+  const receipt = receiptState(payment);
   const { dailyPrice, amountDue, pixKey, pixKeyType } = payment;
 
   // o banco devolve o valor devido mesmo depois de pago: is_paid decide primeiro
@@ -26,6 +53,7 @@ export function paymentView(payment: TPayment): TPaymentView {
       creditLeft: 0,
       rows: [],
       brCode: null,
+      ...receipt,
     };
   }
 
@@ -51,10 +79,18 @@ export function paymentView(payment: TPayment): TPaymentView {
       creditLeft: payment.creditBalance - dailyPrice,
       rows,
       brCode: null,
+      ...receipt,
     };
   }
   if (!pixKey || !pixKeyType) {
-    return { kind: "noKey", amountDue, creditLeft: 0, rows, brCode: null };
+    return {
+      kind: "noKey",
+      amountDue,
+      creditLeft: 0,
+      rows,
+      brCode: null,
+      ...receipt,
+    };
   }
   return {
     kind: "due",
@@ -66,5 +102,6 @@ export function paymentView(payment: TPayment): TPaymentView {
       name: payment.recipientName,
       amountCents: amountDue * 100,
     }),
+    ...receipt,
   };
 }

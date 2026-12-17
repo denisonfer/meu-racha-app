@@ -9,6 +9,8 @@ import {
 import { theme } from "@/ui/theme";
 import { PaymentCard } from "./payment-card";
 import { PresenceNudgeCard } from "./presence-nudge-card";
+import { ProReceiptEntry } from "./pro-receipt-entry";
+import { ReceiptQueueBanner } from "./receipt-queue-banner";
 import { AttendanceRow } from "../../components/attendance-row";
 import {
   ATTENDANCE_ADD_GUEST,
@@ -35,6 +37,8 @@ export const AttendanceScreen = () => {
     myAttendance,
     paymentCard,
     nudgeCard,
+    receiptQueue,
+    proReceiptEntry,
     selfPositionNotice,
     pendingNotice,
     sortNotice,
@@ -106,6 +110,9 @@ export const AttendanceScreen = () => {
           </View>
 
           {nudgeCard ? <PresenceNudgeCard {...nudgeCard} /> : null}
+
+          {receiptQueue ? <ReceiptQueueBanner {...receiptQueue} /> : null}
+          {proReceiptEntry ? <ProReceiptEntry {...proReceiptEntry} /> : null}
 
           {presentPayersText ? (
             <Text preset="small" color="muted" style={styles.bold}>

@@ -26,6 +26,8 @@ type TAttendanceRowProps = {
   isPaid: boolean;
   showPaid: boolean;
   isPaidLocked: boolean;
+  /** Rótulo do Pagou travado quando o motivo não é óbvio (pago pelo comprovante). */
+  paidLockedLabel?: string;
   isAttendedDisabled: boolean;
   isPaidDisabled: boolean;
   isChecksBusy: boolean;
@@ -54,6 +56,7 @@ export const AttendanceRow = ({
   isPaid,
   showPaid,
   isPaidLocked,
+  paidLockedLabel,
   isAttendedDisabled,
   isPaidDisabled,
   isChecksBusy,
@@ -185,7 +188,9 @@ export const AttendanceRow = ({
               <View style={styles.checkSlot}>
                 <Checkbox
                   label={null}
-                  accessibilityLabel="Pagou"
+                  accessibilityLabel={
+                    isPaidLocked ? (paidLockedLabel ?? "Pagou") : "Pagou"
+                  }
                   isChecked={isPaid}
                   onChange={(value) => onPaidChange?.(value)}
                   isDisabled={isPaidDisabled || isPaidLocked || isChecksBusy}

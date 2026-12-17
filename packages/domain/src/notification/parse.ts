@@ -85,6 +85,8 @@ function payload(value: unknown): TNotificationPayload {
   if ("role" in raw) parsed.role = oneOf(raw.role, NOTIFICATION_ROLES);
   if ("amount_cents" in raw) parsed.amountCents = int(raw.amount_cents);
   if ("valid_until" in raw) parsed.validUntil = str(raw.valid_until);
+  if ("receipt_id" in raw) parsed.receiptId = str(raw.receipt_id);
+  if ("player_name" in raw) parsed.playerName = str(raw.player_name);
   if ("change" in raw) parsed.change = change(raw.change);
   return parsed;
 }

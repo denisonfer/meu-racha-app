@@ -14,6 +14,7 @@ import {
   MEMBER_GONE,
   NOT_OWNER,
   OWNERSHIP_TRANSFERRED,
+  receiptErrorMessage,
   TRANSFER_PLAN_LIMIT,
 } from "../../utils/racha-messages";
 
@@ -77,7 +78,11 @@ export function useTransferOwnershipScreen() {
         return;
       }
       const message =
-        code === "plan_owner_limit" ? TRANSFER_PLAN_LIMIT(name) : ACTION_FAILED;
+        code === "plan_owner_limit"
+          ? TRANSFER_PLAN_LIMIT(name)
+          : code === "receipt_pending"
+            ? receiptErrorMessage(error)
+            : ACTION_FAILED;
       // a folha pode ter perdido o foco (fechada no arrasto): sem a tela em foco
       // pra mostrar o erro no rodapé, ele vai pro toast
       if (!navigation.isFocused()) {

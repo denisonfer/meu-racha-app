@@ -39,6 +39,7 @@ export type Database = {
           conduction_seq: number | null;
           conductor_id: string | null;
           consider_position: boolean;
+          created_at: string;
           ended_at: string | null;
           ended_by: string | null;
           ended_by_system: boolean;
@@ -72,6 +73,7 @@ export type Database = {
           conduction_seq?: number | null;
           conductor_id?: string | null;
           consider_position: boolean;
+          created_at?: string;
           ended_at?: string | null;
           ended_by?: string | null;
           ended_by_system?: boolean;
@@ -104,6 +106,7 @@ export type Database = {
           conduction_seq?: number | null;
           conductor_id?: string | null;
           consider_position?: boolean;
+          created_at?: string;
           ended_at?: string | null;
           ended_by?: string | null;
           ended_by_system?: boolean;
@@ -875,6 +878,7 @@ export type Database = {
           payment_cycle_id: string;
           profile_id: string;
           racha_id: string;
+          receipt_id: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -891,6 +895,7 @@ export type Database = {
           payment_cycle_id?: string;
           profile_id: string;
           racha_id: string;
+          receipt_id?: string | null;
         };
         Update: {
           cancelled_at?: string | null;
@@ -906,6 +911,7 @@ export type Database = {
           payment_cycle_id?: string;
           profile_id?: string;
           racha_id?: string;
+          receipt_id?: string | null;
         };
         Relationships: [
           {
@@ -1369,6 +1375,81 @@ export type Database = {
           },
         ];
       };
+      payment_receipt: {
+        Row: {
+          checks: Json | null;
+          created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          event_id: string;
+          expected_amount: number;
+          expected_holder: string;
+          expected_pix_key: string;
+          expected_pix_key_type: string;
+          extraction: Json | null;
+          id: string;
+          image_deleted_at: string | null;
+          object_path: string;
+          profile_id: string;
+          racha_id: string;
+          reason: string | null;
+          status: string;
+          window_end: string;
+          window_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          checks?: Json | null;
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          event_id: string;
+          expected_amount: number;
+          expected_holder: string;
+          expected_pix_key: string;
+          expected_pix_key_type: string;
+          extraction?: Json | null;
+          id?: string;
+          image_deleted_at?: string | null;
+          object_path: string;
+          profile_id: string;
+          racha_id: string;
+          reason?: string | null;
+          status: string;
+          window_end: string;
+          window_start: string;
+        };
+        Update: {
+          checks?: Json | null;
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          event_id?: string;
+          expected_amount?: number;
+          expected_holder?: string;
+          expected_pix_key?: string;
+          expected_pix_key_type?: string;
+          extraction?: Json | null;
+          id?: string;
+          image_deleted_at?: string | null;
+          object_path?: string;
+          profile_id?: string;
+          racha_id?: string;
+          reason?: string | null;
+          status?: string;
+          window_end?: string;
+          window_start?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payment_receipt_racha_id_fkey";
+            columns: ["racha_id"];
+            isOneToOne: false;
+            referencedRelation: "racha";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profile: {
         Row: {
           anonymized_at: string | null;
@@ -1680,6 +1761,25 @@ export type Database = {
           },
         ];
       };
+      receipt_fingerprint: {
+        Row: {
+          created_at: string;
+          e2e_normalized: string;
+          first_receipt_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          e2e_normalized: string;
+          first_receipt_id: string;
+        };
+        Update: {
+          created_at?: string;
+          e2e_normalized?: string;
+          first_receipt_id?: string;
+        };
+        Relationships: [];
+      };
       report: {
         Row: {
           created_at: string;
@@ -1883,6 +1983,7 @@ export type Database = {
         Returns: undefined;
       };
       block_profile: { Args: { p_id: string }; Returns: undefined };
+      can_read_receipt_object: { Args: { p_name: string }; Returns: boolean };
       cancel_attendance: { Args: { p_event_id: string }; Returns: undefined };
       cancel_event: { Args: { p_event_id: string }; Returns: undefined };
       confirm_attendance: { Args: { p_event_id: string }; Returns: undefined };
@@ -1926,6 +2027,10 @@ export type Database = {
           id: string;
           invite_code: string;
         }[];
+      };
+      decide_receipt: {
+        Args: { p_decision: string; p_receipt_id: string };
+        Returns: undefined;
       };
       delete_event_match_card: { Args: { p_card_id: string }; Returns: Json };
       delete_event_match_goal: { Args: { p_goal_id: string }; Returns: Json };
@@ -2011,6 +2116,10 @@ export type Database = {
           is_waitlisted: boolean;
           pix_key: string;
           pix_key_type: string;
+          receipt_block_reason: string;
+          receipt_id: string;
+          receipt_status: string;
+          receipts_left_today: number;
           recipient_name: string;
         }[];
       };
@@ -2033,6 +2142,7 @@ export type Database = {
           pix_key_type: string;
         }[];
       };
+      get_receipt: { Args: { p_receipt_id: string }; Returns: Json };
       get_season_events: { Args: { p_racha_id: string }; Returns: Json };
       get_season_ranking: { Args: { p_racha_id: string }; Returns: Json };
       get_unseen_notifications_count: {
@@ -2083,6 +2193,9 @@ export type Database = {
           is_super_star: boolean;
           kind: string;
           my_credit_balance: number;
+          open_receipt_sent_at: string;
+          open_receipt_status: string;
+          paid_via_receipt: boolean;
           payer_target: number;
           plays_as: Database["public"]["Enums"]["plays_as"];
           present_payer_count: number;
@@ -2090,6 +2203,8 @@ export type Database = {
           primary_position: Database["public"]["Enums"]["position"];
           profile_id: string;
           queue_position: number;
+          receipt_id: string;
+          receipt_payer_name: string;
           role: Database["public"]["Enums"]["member_role"];
           secondary_position: Database["public"]["Enums"]["position"];
           sort_confirmed: boolean;
@@ -2251,6 +2366,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      scrub_receipts: { Args: { p_paths: string[] }; Returns: undefined };
       set_attendance_attended: {
         Args: {
           p_did_attend: boolean;
@@ -2308,6 +2424,10 @@ export type Database = {
         Args: { p_hours: number[]; p_racha_id: string };
         Returns: undefined;
       };
+      settle_receipt: {
+        Args: { p_checks: Json; p_extraction: Json; p_receipt_id: string };
+        Returns: undefined;
+      };
       start_event_match: {
         Args: {
           p_away_goalkeeper?: string;
@@ -2315,6 +2435,10 @@ export type Database = {
           p_home_goalkeeper?: string;
         };
         Returns: Json;
+      };
+      start_receipt: {
+        Args: { p_event_id: string; p_object_path: string };
+        Returns: string;
       };
       swap_event_match_goalkeeper: {
         Args: { p_goalkeeper: string; p_match_id: string; p_team_id: string };

@@ -13,6 +13,10 @@ const base: TPayment = {
   recipientName: "Ana Paula",
   pixKey: "ana@x.com",
   pixKeyType: "email",
+  receiptBlockReason: "receipt_owner_not_pro",
+  receiptId: null,
+  receiptStatus: null,
+  receiptsLeftToday: 5,
 };
 
 describe("paymentView", () => {
@@ -71,5 +75,37 @@ describe("paymentView", () => {
     expect(view.kind).toBe("paid");
     expect(view.brCode).toBeNull();
     expect(view.rows).toEqual([]);
+  });
+
+  test("comprovante: motivo nulo libera o envio; teto mostra o aviso; outro motivo some", () => {
+    const section = (receiptBlockReason: string | null) =>
+      paymentView({ ...base, receiptBlockReason }).receiptSection;
+    expect(section(null)).toBe("available");
+    expect(section("receipt_daily_limit")).toBe("limit");
+    expect(section("receipt_owner_not_pro")).toBe("hidden");
+    expect(section("receipt_open")).toBe("hidden");
+  });
+
+  test("cartão: reading e queued aguardam o Dono; sem envio fica como hoje", () => {
+    const card = (receiptStatus: TPayment["receiptStatus"]) =>
+      paymentView({ ...base, receiptStatus }).receiptCard;
+    expect(card("reading")).toBe("awaitingOwner");
+    expect(card("queued")).toBe("awaitingOwner");
+    expect(card(null)).toBe("default");
+    expect(card("rejected")).toBe("default");
+  });
+
+  test("cartão: pago por comprovante aparece; pago manual segue escondido", () => {
+    const paid = { ...base, isPaid: true };
+    expect(
+      paymentView({ ...paid, receiptStatus: "approved" }).receiptCard
+    ).toBe("paidViaReceipt");
+    expect(
+      paymentView({ ...paid, receiptStatus: "confirmed" }).receiptCard
+    ).toBe("paidViaReceipt");
+    expect(
+      paymentView({ ...paid, receiptStatus: "rejected" }).receiptCard
+    ).toBe("hidden");
+    expect(paymentView(paid).receiptCard).toBe("hidden");
   });
 });

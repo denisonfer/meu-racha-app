@@ -27,7 +27,7 @@ function notice(
 }
 
 describe("notificationText", () => {
-  test("as 15 frases do catálogo", () => {
+  test("as 17 frases do catálogo", () => {
     expect(notificationText(notice("join_request"))).toBe(
       "Diego pediu para entrar"
     );
@@ -100,6 +100,21 @@ describe("notificationText", () => {
         })
       )
     ).toBe("Você ganhou R$ 20 de Crédito, válido até 09/04");
+    expect(
+      notificationText(
+        notice("receipt_queued", {
+          actorName: null,
+          payload: { receiptId: "r1", playerName: "Carlos" },
+        })
+      )
+    ).toBe("Carlos enviou um comprovante para conferir");
+    expect(
+      notificationText(
+        notice("receipt_rejected", { payload: { amountCents: 25 } })
+      )
+    ).toBe(
+      "O Dono não encontrou seu PIX de R$ 25 no Quarta do Parque. Fale com o Dono do Racha."
+    );
   });
 
   test("event_changed só diz o que veio em change, nesta ordem", () => {
@@ -211,7 +226,7 @@ describe("notificationText", () => {
 });
 
 describe("notificationFamily", () => {
-  test("agrupa os 15 kinds", () => {
+  test("agrupa os 17 kinds", () => {
     const families: Record<TNotificationKind, TNotificationFamily> = {
       join_request: "racha",
       join_approved: "racha",
@@ -228,6 +243,8 @@ describe("notificationFamily", () => {
       conduction_taken: "team",
       credit_created: "money",
       presence_reminder: "event",
+      receipt_queued: "money",
+      receipt_rejected: "money",
     };
 
     for (const kind of Object.keys(families) as TNotificationKind[]) {

@@ -13,11 +13,17 @@ export type TProBenefit = {
   icon: TIconName;
   title: string;
   text: string;
-  // marca o benefício que ainda não existe; o Cobrar pagamento vem com o Comprovante
+  // marca o benefício que ainda não existe
   isSoon: boolean;
 };
 
 export const PRO_BENEFITS: TProBenefit[] = [
+  {
+    icon: "receipt",
+    title: "Comprovante conferido pelo app",
+    text: "O jogador envia o print e o pago é marcado sozinho quando bate.",
+    isSoon: false,
+  },
   {
     icon: "notification",
     title: "Lembrete de Presença",
@@ -25,7 +31,7 @@ export const PRO_BENEFITS: TProBenefit[] = [
     isSoon: false,
   },
   {
-    icon: "receipt",
+    icon: "charge",
     title: "Cobrar pagamento",
     text: "Cobre quem ficou devendo.",
     isSoon: true,

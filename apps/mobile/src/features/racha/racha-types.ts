@@ -96,6 +96,11 @@ export type TPayment = {
   recipientName: string;
   pixKey: string | null;
   pixKeyType: TPixKeyType | null;
+  /** Nulo = pode enviar comprovante; senão o código do motivo (`receipt_*`). */
+  receiptBlockReason: string | null;
+  receiptId: string | null;
+  receiptStatus: TReceiptStatus | null;
+  receiptsLeftToday: number;
 };
 
 export type TInviteStatus = "MEMBER" | "PENDING";
@@ -253,6 +258,11 @@ export type TAttendancePerson = {
   stars: number | null;
   isSuperStar: boolean;
   paymentNote: string | null;
+  paidViaReceipt: boolean;
+  openReceiptStatus: "reading" | "queued" | null;
+  openReceiptSentAt: string | null;
+  receiptId: string | null;
+  receiptPayerName: string | null;
   // null = Jogador vendo outro Membro
   creditBalance: number | null;
 };
@@ -282,3 +292,78 @@ export type TPositionDetailPendingError = Error & { pendingNames: string[] };
 
 export type TAttendanceTarget =
   { kind: "member"; profileId: string } | { kind: "guest"; guestId: string };
+
+export type TReceiptStatus =
+  | "reading"
+  | "approved"
+  | "unreadable"
+  | "queued"
+  | "confirmed"
+  | "rejected"
+  | "undone";
+
+export type TReceiptDecision = "paid" | "not_received";
+
+export type TReceiptFieldCheck = "ok" | "diverged" | "missing";
+
+/** Os valores do check de `payment_receipt.reason` no banco. */
+export type TReceiptReason =
+  | "amount"
+  | "date"
+  | "recipient"
+  | "scheduled"
+  | "payer_is_member"
+  | "id_format"
+  | "id_used"
+  | "changed"
+  | "unreadable_twice"
+  | "read_failed"
+  | "manual_review";
+
+/** Retorno de `get_receipt` (Dono): a conferência da fila "Conferir". */
+export type TReceipt = {
+  id: string;
+  status: TReceiptStatus;
+  reason: TReceiptReason | null;
+  createdAt: string;
+  /** Nulo depois da limpeza dos 30 dias. */
+  objectPath: string | null;
+  imageDeletedAt: string | null;
+  expected: {
+    amount: number;
+    pixKey: string;
+    pixKeyType: TPixKeyType;
+    holder: string;
+  };
+  extraction: {
+    isPixReceipt: boolean | null;
+    amountCents: number | null;
+    paidAt: string | null;
+    isScheduled: boolean | null;
+    payerName: string | null;
+    recipientName: string | null;
+    recipientKey: string | null;
+    recipientDocumentMasked: string | null;
+    recipientInstitution: string | null;
+    endToEndId: string | null;
+    uncertainFields: string[];
+  } | null;
+  checks: {
+    fields: {
+      amount: TReceiptFieldCheck;
+      date: TReceiptFieldCheck;
+      recipient: TReceiptFieldCheck;
+      scheduled: TReceiptFieldCheck;
+      payer: TReceiptFieldCheck;
+      e2eFormat: TReceiptFieldCheck;
+    };
+    firstReason: string | null;
+    isUnreadable: boolean;
+  } | null;
+  player: { id: string; name: string };
+  /** O mesmo ID já usado: outro jogador do Racha, ou outro Racha. */
+  usedBy:
+    { playerName: string; eventStartsOn: string } | { otherRacha: true } | null;
+  eventId: string;
+  eventState: "open" | "finished" | "free" | "deleted";
+};

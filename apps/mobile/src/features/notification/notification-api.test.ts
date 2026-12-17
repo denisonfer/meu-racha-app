@@ -18,7 +18,18 @@ describe("toOpenedNotification", () => {
       target: "available",
       rachaId: "r1",
       eventId: "e1",
+      receiptId: null,
     });
+  });
+
+  test("receipt_id vira receiptId", () => {
+    expect(
+      toOpenedNotification({
+        ...row,
+        kind: "receipt_queued",
+        receipt_id: "c1",
+      })
+    ).toMatchObject({ kind: "receipt_queued", receiptId: "c1" });
   });
 
   test("kind ou target de servidor mais novo vira desconhecido", () => {

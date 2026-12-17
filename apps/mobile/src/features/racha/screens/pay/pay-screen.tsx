@@ -29,6 +29,7 @@ import {
   payCoveredCreditText,
 } from "../../utils/racha-messages";
 import { PaymentBreakdown } from "./payment-breakdown";
+import { ReceiptSection } from "./receipt-section";
 import { usePayScreen } from "./use-pay-screen";
 
 type TStatusCardProps = { title: string; text: string; isSuccess?: boolean };
@@ -63,6 +64,8 @@ export const PayScreen = () => {
     isQrFailed,
     onQrError,
     copy,
+    receiptSection,
+    openReceipt,
   } = usePayScreen();
 
   return (
@@ -165,9 +168,16 @@ export const PayScreen = () => {
           )}
 
           <View style={styles.divider} />
-          <Text preset="small" color="muted" style={styles.center}>
-            {PAY_REMINDER}
-          </Text>
+          {receiptSection === "hidden" ? (
+            <Text preset="small" color="muted" style={styles.center}>
+              {PAY_REMINDER}
+            </Text>
+          ) : (
+            <ReceiptSection
+              isLimit={receiptSection === "limit"}
+              onSend={openReceipt}
+            />
+          )}
         </View>
       )}
     </Screen>

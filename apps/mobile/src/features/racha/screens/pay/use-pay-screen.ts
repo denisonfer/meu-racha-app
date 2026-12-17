@@ -1,6 +1,6 @@
 import { maskPixKey, pixKeyTypeLabel } from "@meu-racha/domain";
 import * as Clipboard from "expo-clipboard";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { useToast } from "@/ui/components";
 import { usePayment } from "../../hooks/use-payment";
@@ -70,5 +70,7 @@ export function usePayScreen() {
     isQrFailed: brCode !== null && failedCode === brCode,
     onQrError: () => setFailedCode(brCode),
     copy: () => void copy(),
+    receiptSection: view?.receiptSection ?? "hidden",
+    openReceipt: () => router.push(`/racha/${id}/event/${eventId}/receipt`),
   };
 }

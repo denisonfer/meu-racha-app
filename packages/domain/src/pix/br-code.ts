@@ -14,11 +14,15 @@ function crc16(text: string): string {
   return crc.toString(16).toUpperCase().padStart(4, "0");
 }
 
+/** Tira os acentos (NFD sem as marcas combinantes). */
+export function removeAccents(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
 // O campo 59 aceita só ASCII imprimível e até 25 caracteres.
 function receiverName(name: string): string {
   return (
-    name
-      .normalize("NFD")
+    removeAccents(name)
       .replace(/[^\x20-\x7e]/g, "")
       .toUpperCase()
       .slice(0, 25) || "RECEBEDOR"

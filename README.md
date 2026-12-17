@@ -75,6 +75,16 @@ O gatilho de push só chama a Edge Function `send-push` quando o Vault tem os do
 
 Depois, `bunx supabase functions serve` sobe a função. A função usa o domínio por `supabase/functions/_shared/domain-push.js`, gerado por `bun functions:build`; o `bun test` falha se ele estiver desatualizado.
 
+## Comprovante com IA (`read-receipt`)
+
+O envio do comprovante só aparece quando o Vault tem o `receipt_read_url`. Sem ele, o `receipt_block_reason` devolve `receipt_unavailable` e o app esconde o envio; a produção fica assim até a Política e os Termos saírem.
+
+- **Edge Function `read-receipt`:** lê o print com o modelo de visão, roda a conferência do domínio (`supabase/functions/_shared/domain-receipt.js`, gerado por `bun functions:build`) e chama o `settle_receipt`. Tem três modos: `{receipt_id}` (leitura), `{sweep}` (limpeza dos 30 dias) e `{purge_profile_id}` (conta apagada).
+- **Segredos da função** (`bunx supabase secrets set`, nunca no repositório): `ANTHROPIC_API_KEY` (chave do provedor de IA) e `RECEIPT_READ_SECRET` (o segredo que o banco manda no cabeçalho `x-receipt-secret`).
+- **Segredos no Vault:** `receipt_read_url` (URL da função), `receipt_read_secret` (o mesmo valor do `RECEIPT_READ_SECRET`) e `receipt_auto_approve`. Com `receipt_auto_approve = off`, a leitura continua, mas tudo vai para a fila do Dono. Sem o `receipt_read_secret`, o banco não chama a função.
+- **Crons** (`pg_cron`): `queue-stuck-receipts`, de 5 em 5 minutos, põe na fila com `read_failed` o comprovante preso em `reading` há mais de 3 minutos; `sweep-receipts`, todo dia às 06:17 UTC, manda a função apagar as imagens com mais de 30 dias.
+- **E2E:** o `bun e2e` carrega só o `receipt_read_url` no Vault local, então o fluxo `receipt.yaml` para na tela de espera. A leitura real exige a `ANTHROPIC_API_KEY` e fica para o teste manual.
+
 ## Homolog
 
 O Homolog é um projeto Supabase à parte (`meu-racha-homolog`), usado por testadores e revisores das lojas. O build de produção não leva o config dele: o app o busca na Edge Function `devhub-staging-config` quando o testador digita a chave no DevHub (segurar a logo da tela de login por 3 segundos).

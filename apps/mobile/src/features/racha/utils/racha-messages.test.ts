@@ -1,6 +1,18 @@
 import { describe, expect, test } from "bun:test";
+import type { TReceiptReason } from "../racha-types";
 import {
   ACTION_FAILED,
+  ATTENDANCE_CREDIT_ALREADY_USED,
+  ATTENDANCE_MENSALISTA_PAID,
+  ATTENDANCE_NOT_CONFIRMED,
+  attendancePaymentNote,
+  PAY_PAID_TEXT,
+  payPaidText,
+  RECEIPT_LIMIT_TEXT,
+  receiptErrorMessage,
+  receiptReasonText,
+  receiptQueueText,
+  receiptUndoText,
   nudgeErrorMessage,
   adminLimitHint,
   planOwnerOver,
@@ -285,6 +297,114 @@ describe("nudgeErrorMessage", () => {
   test("event_not_upcoming usa a frase de event_started", () => {
     expect(nudgeErrorMessage("event_not_upcoming")).toBe(
       nudgeErrorMessage("event_started")
+    );
+  });
+});
+
+describe("attendancePaymentNote", () => {
+  const receipt = {
+    paidViaReceipt: false,
+    openStatus: null,
+    openSentAt: null,
+    payerName: null,
+    personName: "Superman",
+  } as const;
+
+  test("sem comprovante, mantém crédito e dinheiro", () => {
+    expect(attendancePaymentNote(15, 10)).toBe("R$ 15 crédito + R$ 10");
+    expect(attendancePaymentNote(null, null, receipt)).toBeNull();
+  });
+
+  test("em aberto: a hora do envio em São Paulo vence tudo", () => {
+    expect(
+      attendancePaymentNote(15, 10, {
+        ...receipt,
+        paidViaReceipt: true,
+        openStatus: "queued",
+        openSentAt: "2026-12-09T22:44:00Z",
+      })
+    ).toBe("Comprovante enviado às 19:44");
+  });
+
+  test("pago pelo comprovante: o Dono vê quem fez o PIX quando não é a pessoa", () => {
+    const paid = { ...receipt, paidViaReceipt: true };
+    expect(attendancePaymentNote(null, 13, paid)).toBe("via comprovante");
+    expect(
+      attendancePaymentNote(null, 13, { ...paid, payerName: "Maria S." })
+    ).toBe("via comprovante · PIX feito por Maria S.");
+    expect(
+      attendancePaymentNote(null, 13, { ...paid, payerName: "superman" })
+    ).toBe("via comprovante");
+    expect(
+      attendancePaymentNote(null, 13, {
+        ...paid,
+        payerName: "CARLOS E LIMA",
+        personName: "Carlos",
+      })
+    ).toBe("via comprovante");
+  });
+});
+
+describe("textos do comprovante", () => {
+  test("undo e variante do pago", () => {
+    expect(receiptUndoText("Superman")).toBe(
+      "Superman volta a ver o Pagar nesta diária."
+    );
+    expect(payPaidText(false)).toBe(PAY_PAID_TEXT);
+    expect(payPaidText(true)).not.toBe(PAY_PAID_TEXT);
+  });
+
+  test("erro do código; o resto cai no genérico", () => {
+    expect(receiptErrorMessage(new Error("receipt_daily_limit"))).toBe(
+      RECEIPT_LIMIT_TEXT
+    );
+    expect(receiptErrorMessage(new Error("outro"))).toBe(ACTION_FAILED);
+  });
+
+  test("erros do desfazer, que vêm do set_attendance_paid", () => {
+    expect(receiptErrorMessage(new Error("credit_already_used"))).toBe(
+      ATTENDANCE_CREDIT_ALREADY_USED
+    );
+    expect(receiptErrorMessage(new Error("mensalista_paid"))).toBe(
+      ATTENDANCE_MENSALISTA_PAID
+    );
+    expect(receiptErrorMessage(new Error("not_confirmed"))).toBe(
+      ATTENDANCE_NOT_CONFIRMED
+    );
+  });
+
+  test("resumo da fila no singular e no plural", () => {
+    expect(receiptQueueText(1)).toBe("1 comprovante para conferir");
+    expect(receiptQueueText(2)).toBe("2 comprovantes para conferir");
+  });
+});
+
+describe("receiptReasonText", () => {
+  // um por valor do check de payment_receipt.reason
+  const reasons: TReceiptReason[] = [
+    "amount",
+    "date",
+    "recipient",
+    "scheduled",
+    "payer_is_member",
+    "id_format",
+    "id_used",
+    "changed",
+    "unreadable_twice",
+    "read_failed",
+    "manual_review",
+  ];
+
+  test("todo motivo tem texto próprio e distinto", () => {
+    const texts = reasons.map((r) => receiptReasonText(r, "Superman"));
+    expect(new Set(texts).size).toBe(reasons.length);
+    for (const text of texts) expect(text.length).toBeGreaterThan(10);
+  });
+
+  test("agendado cita o nome; ID usado tem a frase do design", () => {
+    expect(receiptReasonText("scheduled", "Superman")).toContain("Superman");
+    expect(receiptReasonText("id_used", "x")).toBe(
+      "Este ID de transação já foi usado em outro pagamento."
     );
   });
 });

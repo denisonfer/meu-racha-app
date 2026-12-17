@@ -8,24 +8,10 @@ import {
   toSubscriptionWrite,
   verifySignature,
 } from "./subscriber.ts";
+import { sameSecret } from "../_shared/same-secret.ts";
 
 const REVENUECAT_API = "https://api.revenuecat.com/v1/subscribers/";
-const encoder = new TextEncoder();
 const allowSandbox = Deno.env.get("ALLOW_SANDBOX") === "true";
-
-async function sha256(value: string): Promise<Uint8Array> {
-  return new Uint8Array(
-    await crypto.subtle.digest("SHA-256", encoder.encode(value))
-  );
-}
-
-// Compara os hashes (tamanho fixo) sem retorno antecipado, como em devhub-staging-config.
-async function sameSecret(received: string, expected: string) {
-  const [a, b] = await Promise.all([sha256(received), sha256(expected)]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-  return diff === 0;
-}
 
 const unauthorized = () => new Response(null, { status: 401 });
 

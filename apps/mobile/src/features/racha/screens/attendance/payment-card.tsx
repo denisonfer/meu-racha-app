@@ -3,6 +3,9 @@ import { Icon, Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
 import {
   PAY,
+  PAY_CARD_AWAITING_OWNER,
+  PAY_CARD_PAID_VIA_RECEIPT,
+  PAY_CARD_RECEIPT_SENT,
   PAY_COVERED_CREDIT,
   PAYMENT_CARD_DAILY,
   PAYMENT_CARD_LABEL,
@@ -10,16 +13,66 @@ import {
 } from "../../utils/racha-messages";
 
 export type TPaymentCardProps = {
+  /** CPA10: `default` é o cartão de sempre; os outros dois não levam a lugar nenhum. */
+  state: "default" | "awaitingOwner" | "paidViaReceipt";
   amountDue: number;
+  /** O pago pelo comprovante mostra a diária: o `amountDue` é recalculado pelo Crédito de agora. */
+  dailyPrice: number;
   hasCredit: boolean;
   onPress: () => void;
 };
 
 export const PaymentCard = ({
+  state,
   amountDue,
+  dailyPrice,
   hasCredit,
   onPress,
 }: TPaymentCardProps) => {
+  if (state === "awaitingOwner") {
+    return (
+      <View
+        accessible
+        accessibilityLabel={`${PAYMENT_CARD_LABEL}: comprovante enviado, aguardando o Dono conferir`}
+        style={styles.card}
+      >
+        <View style={styles.info}>
+          <Text preset="small" color="muted" style={styles.bold}>
+            {PAYMENT_CARD_LABEL}
+          </Text>
+          <Text style={styles.bold}>{PAY_CARD_RECEIPT_SENT}</Text>
+          <Text preset="small" color="muted">
+            {PAY_CARD_AWAITING_OWNER}
+          </Text>
+        </View>
+        <Icon name="clock" size={24} color="muted" />
+      </View>
+    );
+  }
+  if (state === "paidViaReceipt") {
+    return (
+      <View
+        accessible
+        accessibilityLabel={`${PAYMENT_CARD_LABEL}: R$ ${dailyPrice}, ${PAY_CARD_PAID_VIA_RECEIPT}`}
+        style={styles.card}
+      >
+        <View style={styles.info}>
+          <Text preset="small" color="muted" style={styles.bold}>
+            {PAYMENT_CARD_LABEL}
+          </Text>
+          <View style={styles.value}>
+            <Text preset="stat" style={styles.amount}>
+              R$ {dailyPrice}
+            </Text>
+            <Text preset="small" color="muted" style={styles.bold}>
+              {PAY_CARD_PAID_VIA_RECEIPT}
+            </Text>
+          </View>
+        </View>
+        <Icon name="success" size={26} color="success" />
+      </View>
+    );
+  }
   const isCovered = amountDue <= 0;
   return (
     <Pressable

@@ -14,7 +14,9 @@ var NOTIFICATION_KINDS = [
   "conduction_taken",
   "waitlist_promoted",
   "credit_created",
-  "presence_reminder"
+  "presence_reminder",
+  "receipt_queued",
+  "receipt_rejected"
 ];
 var NOTIFICATION_TARGETS = [
   "available",
@@ -101,6 +103,10 @@ function payload(value) {
     parsed.amountCents = int(raw.amount_cents);
   if ("valid_until" in raw)
     parsed.validUntil = str(raw.valid_until);
+  if ("receipt_id" in raw)
+    parsed.receiptId = str(raw.receipt_id);
+  if ("player_name" in raw)
+    parsed.playerName = str(raw.player_name);
   if ("change" in raw)
     parsed.change = change(raw.change);
   return parsed;
@@ -292,6 +298,14 @@ function notificationText(n) {
       const lead = n.actorName ? `${n.actorName} pediu sua resposta` : "Falta sua resposta";
       return `${lead}: racha de ${civilPhrase(n.payload.eventDate)}, ${formatClock(n.payload.eventTime)}, na ${n.payload.place}`;
     }
+    case "receipt_queued":
+      if (!n.payload.playerName)
+        throw invalid2();
+      return `${n.payload.playerName} enviou um comprovante para conferir`;
+    case "receipt_rejected":
+      if (n.payload.amountCents === undefined)
+        throw invalid2();
+      return `O Dono não encontrou seu PIX de ${applyBrlMask(String(n.payload.amountCents))} no ${n.rachaName}. Fale com o Dono do Racha.`;
     default: {
       const unreachable = n.kind;
       return unreachable;

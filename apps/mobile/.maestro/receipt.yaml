@@ -1,0 +1,37 @@
+appId: app.meuracha
+name: Enviar comprovante
+---
+# O jogador confirmado do Racha pago de um Dono Pro envia o print até a tela de espera.
+# A leitura real (IA) fica para o teste manual: o E2E não tem ANTHROPIC_API_KEY nem
+# receipt_read_secret, então o comprovante fica em "reading" (CPA3).
+- addMedia:
+    - receipt-print.jpg
+- runFlow: subflows/login-player.yaml
+- tapOn: "${E2E_RECEIPT_RACHA}.*"
+- extendedWaitUntil:
+    visible: "Ver lista"
+    timeout: 15000
+- tapOn: "Ver lista"
+# o cartão é um botão só: o rótulo junta o título, o valor e "Pagar"
+- extendedWaitUntil:
+    visible: "Seu pagamento: R\\$ 25. Pagar"
+    timeout: 15000
+- tapOn: "Seu pagamento: R\\$ 25. Pagar"
+- extendedWaitUntil:
+    visible: "Já fez o PIX?"
+    timeout: 15000
+- tapOn: "Enviar comprovante"
+# a galeria abre ao entrar na tela; o print do addMedia é o único (ou o mais novo)
+- extendedWaitUntil:
+    visible: "Foto, [^,]+, [0-9:]+"
+    timeout: 15000
+- tapOn: "Foto, [^,]+, [0-9:]+"
+- extendedWaitUntil:
+    visible: "Trocar imagem"
+    timeout: 20000
+- tapOn: "Enviar"
+# sem a chave da IA a leitura não volta: a tela fica em CPA3
+- extendedWaitUntil:
+    visible: ".*Lendo o comprovante.*"
+    timeout: 20000
+- assertVisible: "Voltar à Presença"
