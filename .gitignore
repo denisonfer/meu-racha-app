@@ -54,3 +54,6 @@ prototypes/
 # Seeds ficam em meu-racha/seeds/, fora do repositório (AGENTS.md da raiz)
 supabase/snippets/seed*
 apps/mobile/.maestro/real/*.jpg
+
+# Pesquisa local de outras sessões
+research-lab/
