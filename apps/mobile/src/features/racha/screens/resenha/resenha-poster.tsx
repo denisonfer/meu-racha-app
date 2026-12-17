@@ -48,8 +48,13 @@ export type TResenhaPosterProps = {
   cardsSummary: string | null;
 };
 
+// O cartaz tem altura fixa e o empate mostra todos os nomes: quanto mais
+// nomes, menor a fonte, para a lista caber na capa.
 function scorerNameSize(nameCount: number): number {
-  if (nameCount >= 3) return 44;
+  if (nameCount >= 10) return 20;
+  if (nameCount >= 6) return 26;
+  if (nameCount >= 4) return 34;
+  if (nameCount === 3) return 44;
   if (nameCount === 2) return 58;
   return 86;
 }

@@ -70,10 +70,7 @@ export function visibleScorers(
 
 export function namesLine(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
-  if (names.length === 2) return `${names[0]} e ${names[1]}`;
-  if (names.length === 3) return `${names[0]}, ${names[1]} e ${names[2]}`;
-  const extra = names.length - 3;
-  return `${names[0]}, ${names[1]}, ${names[2]} +${extra}`;
+  return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
 }
 
 export function topTeams(

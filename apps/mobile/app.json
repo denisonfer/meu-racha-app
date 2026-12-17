@@ -22,7 +22,7 @@
       "allowBackup": false,
       "predictiveBackGestureEnabled": false,
       "package": "app.meuracha",
-      "versionCode": 3,
+      "versionCode": 4,
       "googleServicesFile": "./google-services.json",
       "intentFilters": [
         {

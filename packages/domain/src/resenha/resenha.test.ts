@@ -107,9 +107,9 @@ describe("namesLine", () => {
     expect(namesLine(["Diego", "Caio", "Rafa"])).toBe("Diego, Caio e Rafa");
   });
 
-  test("empate de 5: os 3 primeiros na ordem recebida +N", () => {
+  test("empate de 5: todos na ordem recebida, sem +N", () => {
     expect(namesLine(["Caio", "Bruno", "Léo", "Samuel", "Pedro"])).toBe(
-      "Caio, Bruno, Léo +2"
+      "Caio, Bruno, Léo, Samuel e Pedro"
     );
   });
 });
