@@ -12,6 +12,7 @@ import {
   type TSeasonList,
   type TSeasonRankingMember,
 } from "@meu-racha/domain";
+import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useSession } from "@/features/auth";
@@ -19,7 +20,7 @@ import { useToast } from "@/ui/components";
 import { useAssumeEventConduction } from "../../hooks/use-assume-event-conduction";
 import { useEventAttendance } from "../../hooks/use-event-attendance";
 import { useLeaveOnNoAccess } from "../../hooks/use-leave-on-no-access";
-import { useOpenEvents } from "../../hooks/use-open-events";
+import { openEventsKey, useOpenEvents } from "../../hooks/use-open-events";
 import { useRacha } from "../../hooks/use-racha";
 import { useRachaLastResenha } from "../../hooks/use-racha-last-resenha";
 import { useSeasonRanking } from "../../hooks/use-season-ranking";
@@ -83,6 +84,7 @@ export function useRachaHomeScreen() {
   const lastResenhaQuery = useRachaLastResenha(id);
   const rankingQuery = useSeasonRanking(id);
   const { session } = useSession();
+  const queryClient = useQueryClient();
   const { assumeEventConduction } = useAssumeEventConduction(id);
   const showToast = useToast();
   const [isPreparingSort, setIsPreparingSort] = useState(false);
@@ -173,6 +175,11 @@ export function useRachaHomeScreen() {
       setIsPreparingSort(true);
       try {
         await assumeEventConduction(event.id);
+        // a tela do Sorteio abre com o Condutor já gravado; erro aqui não barra a navegação
+        await queryClient.refetchQueries({
+          queryKey: openEventsKey(id),
+          exact: true,
+        });
       } catch {
         showToast(ACTION_FAILED, "danger");
         return;

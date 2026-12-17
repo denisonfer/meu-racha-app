@@ -108,21 +108,14 @@ export function useEventMatchActions(rachaId: string, eventId: string) {
   const queryClient = useQueryClient();
   const matchKey = eventMatchKey(rachaId, eventId);
 
-  const settle = (_data: unknown, error: Error | null) => {
-    const refresh = Promise.all([
-      queryClient.invalidateQueries({ queryKey: matchKey }),
-      queryClient.invalidateQueries({
-        queryKey: eventSortKey(rachaId, eventId),
-      }),
-      queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) }),
-      queryClient.invalidateQueries({ queryKey: myRachaEventsKey }),
-    ]);
-    // no erro, sem rede a recarga demora e prenderia o botão
-    if (error) {
-      void refresh;
-      return;
-    }
-    return refresh;
+  // void: o mutateAsync só resolve depois do onSettled; as recargas seguem por trás
+  const settle = () => {
+    void queryClient.invalidateQueries({ queryKey: matchKey });
+    void queryClient.invalidateQueries({
+      queryKey: eventSortKey(rachaId, eventId),
+    });
+    void queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) });
+    void queryClient.invalidateQueries({ queryKey: myRachaEventsKey });
   };
 
   const start = useMutation({
@@ -238,7 +231,6 @@ export function useEventMatchActions(rachaId: string, eventId: string) {
   const previewFinish = useMutation({
     mutationFn: (vars: { matchId: string; penaltyWinnerId?: string | null }) =>
       rachaApi.previewFinishEventMatch(vars.matchId, vars.penaltyWinnerId),
-    onSettled: settle,
   });
 
   const finish = useMutation({

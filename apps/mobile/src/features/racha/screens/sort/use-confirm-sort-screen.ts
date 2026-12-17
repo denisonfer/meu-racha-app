@@ -1,6 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useState } from "react";
 import { useBottomSheetClose, useToast } from "@/ui/components";
+import { eventSortKey } from "../../hooks/use-event-sort";
 import {
   useEventSortDraft,
   useEventSortProposal,
@@ -23,6 +25,7 @@ export function useConfirmSortScreen() {
   }>();
   const proposalQuery = useEventSortProposal(id, eventId, true);
   const { confirmEventSort } = useEventSortDraft(id, eventId);
+  const queryClient = useQueryClient();
   const navigation = useNavigation();
   const showToast = useToast();
   const close = useBottomSheetClose();
@@ -43,6 +46,11 @@ export function useConfirmSortScreen() {
     try {
       // só o banco confirma: a tela de Times abre com a resposta dele
       await confirmEventSort(version);
+      // a tela de Times abre com o Sorteio já recarregado; erro aqui não barra a navegação
+      await queryClient.refetchQueries({
+        queryKey: eventSortKey(id, eventId),
+        exact: true,
+      });
       router.dismissTo(`/racha/${id}/event/${eventId}/sort`);
     } catch (error) {
       const code = error instanceof Error ? error.message : "";

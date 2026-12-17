@@ -26,26 +26,17 @@ export function useEventSortOperations(rachaId: string, eventId: string) {
 
   // Saída, Inclusão e Volta mexem na Presença e na vaga ocupada, que o Caixa e
   // os contadores do Evento leem; o Caixa vive na lista de Presença
-  const settle = (_data: unknown, error: Error | null) => {
-    const refresh = Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: eventSortKey(rachaId, eventId),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: eventMatchKey(rachaId, eventId),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: eventAttendanceKey(rachaId, eventId),
-      }),
-      queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) }),
-      queryClient.invalidateQueries({ queryKey: myRachaEventsKey }),
-    ]);
-    // no erro, sem rede a recarga demora e prenderia o botão
-    if (error) {
-      void refresh;
-      return;
-    }
-    return refresh;
+  const settle = () => {
+    const keys = [
+      eventSortKey(rachaId, eventId),
+      eventMatchKey(rachaId, eventId),
+      eventAttendanceKey(rachaId, eventId),
+      openEventsKey(rachaId),
+      myRachaEventsKey,
+    ];
+    // void: o mutateAsync só resolve depois do onSettled
+    for (const queryKey of keys)
+      void queryClient.invalidateQueries({ queryKey });
   };
 
   const leave = useMutation({

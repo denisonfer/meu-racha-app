@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { rachaApi } from "../racha-api";
-import { eventAttendanceKey } from "./use-event-attendance";
+import { attendanceCheckKey, eventAttendanceKey } from "./use-event-attendance";
 import { myRachaEventsKey } from "./use-my-racha-events";
 import { openEventsKey } from "./use-open-events";
 
@@ -17,26 +17,26 @@ type TAttendanceMutationVars = {
 export function useConfirmAttendance() {
   const queryClient = useQueryClient();
 
+  // void: o mutateAsync só resolve depois do onSettled
   const settle = (
     _data: unknown,
-    error: Error | null,
+    _error: Error | null,
     vars: TAttendanceMutationVars
   ) => {
-    const refresh = Promise.all([
-      queryClient.invalidateQueries({ queryKey: myRachaEventsKey }),
-      queryClient.invalidateQueries({
-        queryKey: openEventsKey(vars.rachaId),
-      }),
-      queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({ queryKey: myRachaEventsKey });
+    void queryClient.invalidateQueries({
+      queryKey: openEventsKey(vars.rachaId),
+    });
+    // Com check em andamento a lista fica de fora; o último check recarrega.
+    if (
+      queryClient.isMutating({
+        mutationKey: attendanceCheckKey(vars.rachaId, vars.eventId),
+      }) === 0
+    ) {
+      void queryClient.invalidateQueries({
         queryKey: eventAttendanceKey(vars.rachaId, vars.eventId),
-      }),
-    ]);
-    // no erro, sem rede a recarga demora e prenderia o botão
-    if (error) {
-      void refresh;
-      return;
+      });
     }
-    return refresh;
   };
 
   const confirm = useMutation({

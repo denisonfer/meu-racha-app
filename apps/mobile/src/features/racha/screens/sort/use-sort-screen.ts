@@ -4,6 +4,7 @@ import {
   formatPlaysAs,
 } from "@meu-racha/domain";
 import { router, useLocalSearchParams } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSession } from "@/features/auth";
 import { useToast } from "@/ui/components";
@@ -19,6 +20,7 @@ import {
   useEventSortProposal,
 } from "../../hooks/use-event-sort-proposal";
 import {
+  eventSortKey,
   useEventSort,
   useEventSortOperations,
 } from "../../hooks/use-event-sort";
@@ -102,6 +104,7 @@ export function useSortScreen() {
   const { session } = useSession();
   const userId = session?.userId ?? null;
   const showToast = useToast();
+  const queryClient = useQueryClient();
   const { data: racha } = useRacha(id);
   // a carta é só visual aqui: sem ela, a mini mostra 40 e o Sorteio segue
   const cardsQuery = useRachaCards(id);
@@ -256,6 +259,11 @@ export function useSortScreen() {
     setBusyKey(key);
     try {
       await action();
+      // o botão muda de sentido com o Sorteio: só libera depois da recarga
+      await queryClient.refetchQueries({
+        queryKey: eventSortKey(id, eventId),
+        exact: true,
+      });
     } catch (error) {
       showToast(sortFailureMessage(error), "danger");
     } finally {

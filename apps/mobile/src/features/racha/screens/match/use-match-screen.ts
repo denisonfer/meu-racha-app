@@ -14,7 +14,7 @@ import { Vibration } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/features/auth";
 import { useToast } from "@/ui/components";
-import { useEventMatch } from "../../hooks/use-event-match";
+import { eventMatchKey, useEventMatch } from "../../hooks/use-event-match";
 import { useEventMatchActions } from "../../hooks/use-event-match-actions";
 import { useEventMatchLive } from "../../hooks/use-event-match-live";
 import { useEventSort } from "../../hooks/use-event-sort";
@@ -245,6 +245,11 @@ export function useMatchScreen() {
     setBusy(key);
     try {
       await fn();
+      // o botão muda de sentido com o retrato: só libera depois da recarga
+      await queryClient.refetchQueries({
+        queryKey: eventMatchKey(id, eventId),
+        exact: true,
+      });
       setActionOffline(false);
     } catch (error) {
       if (isNetworkError(error)) setActionOffline(true);

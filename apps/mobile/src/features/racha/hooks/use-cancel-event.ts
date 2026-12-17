@@ -8,22 +8,10 @@ export function useCancelEvent(rachaId: string) {
 
   const mutation = useMutation({
     mutationFn: (eventId: string) => rachaApi.cancelEvent(eventId),
-    // aguarda a agenda só no sucesso: no erro, sem rede a recarga demora e prenderia o botão.
-    onSettled: (_data, error) => {
-      const refreshList = queryClient.invalidateQueries({
-        queryKey: myRachaEventsKey,
-      });
-      if (error) {
-        void refreshList;
-        void queryClient.invalidateQueries({
-          queryKey: openEventsKey(rachaId),
-        });
-        return;
-      }
-      return Promise.all([
-        refreshList,
-        queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) }),
-      ]);
+    // void: o mutateAsync só resolve depois do onSettled
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: myRachaEventsKey });
+      void queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) });
     },
   });
 

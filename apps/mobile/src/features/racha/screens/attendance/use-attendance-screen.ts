@@ -34,6 +34,7 @@ import {
 import { attendanceCta } from "../../utils/attendance-cta";
 import { brasiliaNow } from "../../utils/brasilia-now";
 import { eventKicker } from "../../utils/racha-labels";
+import { busyKeyOf, isRowBusy } from "../../utils/attendance-busy";
 import { isPaidLocked } from "../../utils/attendance-paid-lock";
 import { paymentView } from "../../utils/payment-view";
 import { showsPresenceNudge } from "../../utils/presence-nudge";
@@ -117,15 +118,6 @@ function targetOf(person: TAttendancePerson): TAttendanceTarget | null {
   return null;
 }
 
-function busyKeyOf(
-  kind: "attended" | "paid" | "status",
-  person: TAttendancePerson
-): string {
-  const id =
-    person.kind === "guest" ? (person.guestId ?? "") : (person.profileId ?? "");
-  return `${kind}:${person.kind}:${id}`;
-}
-
 type TAttendanceSection = "confirmed" | "waitlisted" | "cancelled" | "left";
 
 export function useAttendanceScreen() {
@@ -154,7 +146,8 @@ export function useAttendanceScreen() {
   const isNoAccess = useLeaveOnNoAccess(rachaError, rachaFetchStatus, id);
 
   const [isCancelledOpen, setIsCancelledOpen] = useState(false);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [isMyPressRunning, setIsMyPressRunning] = useState(false);
+  const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(new Set());
   const userId = session?.userId ?? null;
 
   const eventsIdle = eventsQuery.fetchStatus === "idle";
@@ -217,13 +210,17 @@ export function useAttendanceScreen() {
   })();
 
   const runCheck = async (key: string, action: () => Promise<void>) => {
-    setBusyKey(key);
+    setBusyKeys((keys) => new Set(keys).add(key));
     try {
       await action();
     } catch (error) {
       showToast(attendanceErrorMessage((error as Error).message), "danger");
     } finally {
-      setBusyKey(null);
+      setBusyKeys((keys) => {
+        const next = new Set(keys);
+        next.delete(key);
+        return next;
+      });
     }
   };
 
@@ -284,9 +281,11 @@ export function useAttendanceScreen() {
       const setStatus = (status: "confirmed" | "cancelled", label: string) => ({
         label,
         onPress: () =>
-          void runCheck(busyKeyOf("status", person), () =>
-            admin.setAttendanceForMember({ profileId, status })
-          ),
+          // a ação muda de sentido com a seção: só solta depois da lista nova
+          void runCheck(busyKeyOf("status", person), async () => {
+            await admin.setAttendanceForMember({ profileId, status });
+            await admin.refreshList();
+          }),
       });
       if (section === "cancelled") {
         actions.push(setStatus("confirmed", ATTENDANCE_CONFIRM));
@@ -387,7 +386,7 @@ export function useAttendanceScreen() {
           : undefined,
       isAttendedDisabled: false,
       isPaidDisabled: false,
-      isChecksBusy: busyKey !== null,
+      isChecksBusy: isRowBusy(busyKeys, person),
       accessibilityLabel: person.name,
       actions: actions.length > 0 ? actions : undefined,
       onPress: memberOpenPress(person),
@@ -476,11 +475,21 @@ export function useAttendanceScreen() {
   const myCta =
     isFinished || sortConfirmed ? null : attendanceCta(event?.myStatus ?? null);
 
+  const isMyAttendanceBusy = isMyPressRunning || isAttendanceBusy(eventId);
+
   const onMyAttendancePress = async () => {
-    if (!myCta) return;
+    if (!myCta || isMyAttendanceBusy) return;
+    // o botão muda de sentido com a agenda: segue em carregando até ela chegar,
+    // senão o segundo toque age sobre o status velho (confirmar de novo tira a vaga)
+    setIsMyPressRunning(true);
     try {
       if (myCta.kind === "confirm") {
         await confirmAttendance(id, eventId);
+        // só aqui espera: o aviso de fila lê a posição da agenda recarregada
+        await queryClient.refetchQueries({
+          queryKey: openEventsKey(id),
+          exact: true,
+        });
         const fresh = queryClient
           .getQueryData<TOpenEvent[]>(openEventsKey(id))
           ?.find((item) => item.id === eventId);
@@ -489,9 +498,15 @@ export function useAttendanceScreen() {
         }
       } else {
         await cancelAttendance(id, eventId);
+        await queryClient.refetchQueries({
+          queryKey: openEventsKey(id),
+          exact: true,
+        });
       }
     } catch (error) {
       showToast(attendanceErrorMessage((error as Error).message), "danger");
+    } finally {
+      setIsMyPressRunning(false);
     }
   };
 
@@ -546,7 +561,7 @@ export function useAttendanceScreen() {
       ? {
           title: myCta.title,
           preset: myCta.preset,
-          isLoading: isAttendanceBusy(eventId),
+          isLoading: isMyAttendanceBusy,
           onPress: () => void onMyAttendancePress(),
         }
       : null,

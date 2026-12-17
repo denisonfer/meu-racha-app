@@ -11,7 +11,7 @@ export function useExpelMember(rachaId: string) {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: rachaKey(rachaId) });
       void queryClient.invalidateQueries({ queryKey: ["invite"] });
-      return queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: rachaMembersKey(rachaId),
       });
     },

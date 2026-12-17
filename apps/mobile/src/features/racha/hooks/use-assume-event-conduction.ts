@@ -7,8 +7,9 @@ export function useAssumeEventConduction(rachaId: string) {
 
   const mutation = useMutation({
     mutationFn: (eventId: string) => rachaApi.assumeEventConduction(eventId),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) });
+    },
   });
 
   return { assumeEventConduction: mutation.mutateAsync };

@@ -37,7 +37,6 @@ export function useFinishEventScreen() {
       // Evento pago: o botão da folha é a conferência dos pagamentos
       await finishEvent({ eventId, paymentsReviewed: isPaid === true });
       // isFinishing fica true: evita o segundo toque e o piscar do botão enquanto a folha fecha.
-      // depois do settle, a Presença mostra quem pagou e a Meta
       router.dismissTo(`/racha/${id}/event/${eventId}/attendance`);
     } catch (error) {
       // a folha pode ter perdido o foco (fechada no arrasto, o que o Android não deixa impedir):

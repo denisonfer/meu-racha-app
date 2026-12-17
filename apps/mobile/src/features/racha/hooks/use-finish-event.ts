@@ -18,35 +18,19 @@ export function useFinishEvent(rachaId: string) {
       eventId: string;
       paymentsReviewed: boolean;
     }) => rachaApi.finishEvent(eventId, paymentsReviewed),
-    // aguarda a agenda só no sucesso: no erro, sem rede a recarga demora e prenderia o botão.
-    onSettled: (_data, error) => {
-      const refreshList = queryClient.invalidateQueries({
-        queryKey: myRachaEventsKey,
-      });
-      if (error) {
-        void refreshList;
-        void queryClient.invalidateQueries({
-          queryKey: openEventsKey(rachaId),
-        });
-        return;
-      }
-      return Promise.all([
-        refreshList,
-        queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) }),
-        queryClient.invalidateQueries({
-          queryKey: rachaLastResenhaKey(rachaId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: rachaCardsKey(rachaId),
-        }),
-        queryClient.invalidateQueries({ queryKey: myProfileCardKey }),
-        queryClient.invalidateQueries({
-          queryKey: seasonRankingKey(rachaId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: seasonEventsKey(rachaId),
-        }),
-      ]);
+    // void: o mutateAsync só resolve depois do onSettled
+    onSettled: () => {
+      const keys = [
+        myRachaEventsKey,
+        openEventsKey(rachaId),
+        rachaLastResenhaKey(rachaId),
+        rachaCardsKey(rachaId),
+        myProfileCardKey,
+        seasonRankingKey(rachaId),
+        seasonEventsKey(rachaId),
+      ];
+      for (const queryKey of keys)
+        void queryClient.invalidateQueries({ queryKey });
     },
   });
 

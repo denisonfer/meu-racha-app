@@ -33,7 +33,9 @@ export function useEventSortDraft(rachaId: string, eventId: string) {
     mutationFn: () => rachaApi.prepareEventSort(eventId),
     onSuccess: (proposal) => queryClient.setQueryData(proposalKey, proposal),
     // o erro mais comum (elenco mudou) deixa o rascunho antigo inválido
-    onError: () => queryClient.invalidateQueries({ queryKey: proposalKey }),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: proposalKey });
+    },
   });
 
   const swapGoalkeepers = useMutation({
@@ -49,7 +51,9 @@ export function useEventSortDraft(rachaId: string, eventId: string) {
         vars.goalkeeperB
       ),
     onSuccess: (proposal) => queryClient.setQueryData(proposalKey, proposal),
-    onError: () => queryClient.invalidateQueries({ queryKey: proposalKey }),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: proposalKey });
+    },
   });
 
   const confirm = useMutation({
@@ -61,25 +65,19 @@ export function useEventSortDraft(rachaId: string, eventId: string) {
       queryClient.removeQueries({ queryKey: proposalKey });
     },
     // elenco mudou ou versão velha: o rascunho na tela já não vale
-    onError: () => queryClient.invalidateQueries({ queryKey: proposalKey }),
-    onSettled: (_data, error) => {
-      // Evento passa a active e a Presença muda de regra na mesma transação
-      const refresh = Promise.all([
-        queryClient.invalidateQueries({ queryKey: myRachasKey }),
-        queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) }),
-        queryClient.invalidateQueries({
-          queryKey: eventAttendanceKey(rachaId, eventId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: eventSortKey(rachaId, eventId),
-        }),
-      ]);
-      // no erro, sem rede a recarga demora e prenderia o botão
-      if (error) {
-        void refresh;
-        return;
-      }
-      return refresh;
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: proposalKey });
+    },
+    onSettled: () => {
+      // void: o mutateAsync só resolve depois do onSettled
+      void queryClient.invalidateQueries({ queryKey: myRachasKey });
+      void queryClient.invalidateQueries({ queryKey: openEventsKey(rachaId) });
+      void queryClient.invalidateQueries({
+        queryKey: eventAttendanceKey(rachaId, eventId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: eventSortKey(rachaId, eventId),
+      });
     },
   });
 
