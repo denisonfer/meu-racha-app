@@ -175,7 +175,9 @@ export const LOGISTICS_NOT_ALLOWED =
 export const SLOT_HINT = "Os dois ou nenhum. Vazio: o racha não é recorrente.";
 export const PRICE_HINT = "Reais inteiros, no mínimo 1.";
 export const MONTHLY_PRICE_HINT = "Sem ele, o racha não tem mensalista.";
-export const SPOT_LIMIT_HINT = "Opcional. No mínimo o dobro da linha por time.";
+export const SPOT_LIMIT_HINT =
+  "Opcional. No mínimo o dobro da linha por time. Goleiros não contam nas vagas.";
+export const GOALKEEPER_PAYS_HINT = "Desligada, goleiro não paga a diária.";
 export const SPOT_LIMIT_TOO_BIG = "No máximo 32767.";
 
 export const EVENT_PLACE_REQUIRED = "Informe o local deste jogo.";
@@ -215,6 +217,31 @@ export const ATTENDANCE_EMPTY = "Ninguém confirmou ainda.";
 export const ATTENDANCE_WAITLISTED = (position: number) =>
   `Você está na fila · posição ${position}.`;
 export const ATTENDANCE_SPOT_LIMIT = "Não há vaga.";
+/**
+ * Cabeçalho da Presença. Com limite, só a linha conta (`lineCount` vem do banco);
+ * sem limite, `total` é todo mundo, goleiro incluso, igual ao título da lista.
+ * `count` é o número grande; `label` vem depois dele.
+ */
+export const attendanceCapacity = ({
+  spotLimit,
+  lineCount,
+  total,
+}: {
+  spotLimit: number | null;
+  lineCount: number;
+  total: number;
+}) => {
+  if (spotLimit === null)
+    return {
+      count: total,
+      label: total === 1 ? "confirmado" : "confirmados",
+    };
+  const spots = `de ${spotLimit} ${spotLimit === 1 ? "vaga" : "vagas"}`;
+  return {
+    count: lineCount,
+    label: lineCount >= spotLimit ? `${spots} · lotado` : spots,
+  };
+};
 export const ATTENDANCE_SPOT_LIMIT_BELOW_OCCUPANCY =
   "O limite não pode ser menor que o número de participantes confirmados.";
 export const ATTENDANCE_EVENT_MONTH_LOCKED =
@@ -860,10 +887,6 @@ export function sortFailureMessage(error: unknown): string {
     ? SORT_LOAD_FAILED_TEXT
     : sortErrorMessage(code);
 }
-
-/** Contagem clicável do cartão (telas 7 e 9). */
-export const ATTENDANCE_CONFIRMED_COUNT = (count: number) =>
-  count === 1 ? "1 confirmado" : `${count} confirmados`;
 
 /** Posição na fila no cartão — distinto do toast de entrada. */
 export const ATTENDANCE_QUEUE_HINT = (position: number) =>

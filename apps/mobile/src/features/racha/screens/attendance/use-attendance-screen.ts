@@ -49,6 +49,7 @@ import {
   ATTENDANCE_NOT_CONFIRMED,
   ATTENDANCE_REMOVE_GUEST,
   ATTENDANCE_SPOT_LIMIT,
+  attendanceCapacity,
   ATTENDANCE_CREDIT_ALREADY_USED,
   ATTENDANCE_CREDIT_BALANCE,
   ATTENDANCE_PRESENT_PAYERS,
@@ -206,23 +207,11 @@ export function useAttendanceScreen() {
     ? people.filter((person) => person.status === "cancelled")
     : [];
 
-  const confirmedCountDisplay = event?.confirmedCount ?? confirmed.length;
-  const remainingSpots =
-    event?.spotLimit == null
-      ? null
-      : Math.max(0, event.spotLimit - event.confirmedCount);
-
-  const capacityText = (() => {
-    const count =
-      confirmedCountDisplay === 1
-        ? "1 confirmado"
-        : `${confirmedCountDisplay} confirmados`;
-    if (!event || remainingSpots === null) return count;
-    if (remainingSpots === 0) return `${count} · lotado`;
-    return remainingSpots === 1
-      ? `${count} · 1 vaga`
-      : `${count} · ${remainingSpots} vagas`;
-  })();
+  const capacity = attendanceCapacity({
+    spotLimit: event?.spotLimit ?? null,
+    lineCount: event?.confirmedCount ?? confirmed.length,
+    total: confirmed.length,
+  });
 
   const runCheck = async (key: string, action: () => Promise<void>) => {
     setBusyKeys((keys) => new Set(keys).add(key));
@@ -358,7 +347,7 @@ export function useAttendanceScreen() {
   const toRow = (person: TAttendancePerson, section: TAttendanceSection) => {
     const showChecks =
       isAdmin && (section === "confirmed" || section === "left");
-    const showPaid = showChecks && !!event?.isPaid;
+    const showPaid = showChecks && !!event?.isPaid && !person.isPaymentExempt;
     const paidLocked = isPaidLocked(person, isOwner);
     const target = targetOf(person);
     const actions = buildActions(person, section);
@@ -510,6 +499,7 @@ export function useAttendanceScreen() {
     !!event?.isPaid &&
     (event.status === "upcoming" || event.status === "active") &&
     racha?.role !== "OWNER" &&
+    !me?.isPaymentExempt &&
     (me?.status === "confirmed" || me?.status === "waitlisted") &&
     (!me.isPaidEffective || me.paidViaReceipt);
   const payment = usePayment(id, eventId, showPayment).data;
@@ -622,8 +612,8 @@ export function useAttendanceScreen() {
               ? formatEventWhen(event.startsOn, event.startsAt)
               : "Encerrado",
             place: event?.place ?? racha.place,
-            capacityText,
-            confirmedCount: confirmedCountDisplay,
+            capacityCount: capacity.count,
+            capacityLabel: capacity.label,
           }
         : null,
     isAdmin,

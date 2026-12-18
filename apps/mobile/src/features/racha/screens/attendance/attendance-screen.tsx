@@ -109,10 +109,10 @@ export const AttendanceScreen = () => {
         <Text style={styles.bold}>{summary.place}</Text>
         <View style={styles.capacity}>
           <Text preset="stat" color="action" style={styles.capacityNum}>
-            {summary.confirmedCount}
+            {summary.capacityCount}
           </Text>
           <Text preset="small" color="muted" style={styles.bold}>
-            {summary.capacityText.replace(/^\d+ /, "")}
+            {summary.capacityLabel}
           </Text>
         </View>
       </View>

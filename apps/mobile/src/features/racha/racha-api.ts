@@ -353,7 +353,7 @@ async function getRacha(id: string, userId: string): Promise<TRacha> {
   const { data, error, status } = await supabase
     .from("racha")
     .select(
-      "id, name, invite_code, place, weekday, kickoff_time, is_paid, price, monthly_price, spot_limit, payer_target, outfield_per_team, game_mode, max_consecutive_wins, tie_rule, tie_return_order, consider_position, match_duration_min, yellow_card_mode, yellow_out_min, min_age, admin_limit, reminder_hours, owner_is_pro, members:member(count), me:member(role), pending:join_request(count)"
+      "id, name, invite_code, place, weekday, kickoff_time, is_paid, price, monthly_price, spot_limit, payer_target, goalkeeper_pays, outfield_per_team, game_mode, max_consecutive_wins, tie_rule, tie_return_order, consider_position, match_duration_min, yellow_card_mode, yellow_out_min, min_age, admin_limit, reminder_hours, owner_is_pro, members:member(count), me:member(role), pending:join_request(count)"
     )
     .eq("id", id)
     .eq("members.is_active", true)
@@ -386,6 +386,7 @@ async function getRacha(id: string, userId: string): Promise<TRacha> {
     monthlyPrice: data.monthly_price,
     spotLimit: data.spot_limit,
     payerTarget: data.payer_target,
+    goalkeeperPays: data.goalkeeper_pays,
     reminderHours: reminderHoursFromDb(data.reminder_hours),
     ownerIsPro: data.owner_is_pro ?? false,
     rules: {
@@ -602,6 +603,7 @@ async function updateRachaLogistics(
     p_monthly_price: logistics.monthlyPrice as number,
     p_spot_limit: logistics.spotLimit as number,
     p_payer_target: logistics.payerTarget as number,
+    p_goalkeeper_pays: logistics.goalkeeperPays,
   });
   if (error) {
     throwSpotLimitCheckViolation(error);
@@ -644,6 +646,7 @@ async function listOpenEvents(rachaId: string): Promise<TOpenEvent[]> {
     conductorId: row.conductor_id ?? null,
     conductorName: row.conductor_name ?? null,
     confirmedCount: row.confirmed_count,
+    confirmedTotal: row.confirmed_total,
     // o tipo gerado diz string; sem linha de presença vem null
     myStatus: toAttendanceStatus(row.my_status ?? null),
     myQueuePosition: row.my_queue_position ?? null,
@@ -664,6 +667,7 @@ async function listMyRachaEvents(): Promise<TMyRachaEvent[]> {
     startsAt: row.starts_at,
     place: row.place,
     confirmedCount: row.confirmed_count,
+    confirmedTotal: row.confirmed_total,
     spotLimit: row.spot_limit,
     // o tipo gerado diz string; sem linha de presença vem null
     myStatus: toAttendanceStatus(row.my_status ?? null),
@@ -1026,6 +1030,7 @@ async function listEventAttendance(eventId: string): Promise<TAttendanceList> {
       queuePosition: row.queue_position ?? null,
       didAttend: row.did_attend,
       isPaidEffective: row.is_paid_effective,
+      isPaymentExempt: row.is_payment_exempt,
       isMonthlyPass: row.is_monthly_pass,
       playsAs: row.plays_as,
       primaryPosition: row.primary_position ?? null,

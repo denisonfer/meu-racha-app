@@ -140,6 +140,7 @@ export function useLogisticsForm(racha: TRacha, saved: TPixKeyValue) {
     monthlyPrice: racha.monthlyPrice,
     spotLimit: racha.spotLimit,
     payerTarget: racha.payerTarget,
+    goalkeeperPays: racha.goalkeeperPays,
     reminderHours: racha.reminderHours,
   }));
   const [values, setValues] = useState(initial);
@@ -446,6 +447,8 @@ export function useLogisticsForm(racha: TRacha, saved: TPixKeyValue) {
         ...current,
         spotLimit: digitsOrNull(text),
       })),
+    setGoalkeeperPays: (goalkeeperPays: boolean) =>
+      setValues((current) => ({ ...current, goalkeeperPays })),
     setPayerTargetText: (text: string) =>
       setValues((current) => ({
         ...current,

@@ -78,6 +78,7 @@ export function buildLogisticsSchema(outfieldPerTeam: number) {
         .max(SPOT_LIMIT_MAX, SPOT_LIMIT_TOO_BIG)
         .nullable(),
       payerTarget: z.number().int().nullable(),
+      goalkeeperPays: z.boolean(),
       reminderHours: z.enum(["12", "24", "48", "all"], REMINDER_HOURS_INVALID),
     })
     .superRefine((value, ctx) => {
@@ -149,4 +150,5 @@ export const isSameLogistics = (a: TLogisticsForm, b: TLogisticsForm) =>
   a.monthlyPrice === b.monthlyPrice &&
   a.spotLimit === b.spotLimit &&
   a.payerTarget === b.payerTarget &&
+  a.goalkeeperPays === b.goalkeeperPays &&
   a.reminderHours === b.reminderHours;

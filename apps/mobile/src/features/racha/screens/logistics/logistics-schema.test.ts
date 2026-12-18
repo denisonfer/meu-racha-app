@@ -31,6 +31,7 @@ const valid: TLogisticsForm = {
   monthlyPrice: null,
   spotLimit: null,
   payerTarget: null,
+  goalkeeperPays: false,
   reminderHours: "24",
 };
 
@@ -204,5 +205,8 @@ describe("isSameLogistics", () => {
       false
     );
     expect(isSameLogistics(valid, { ...valid })).toBe(true);
+    expect(isSameLogistics(valid, { ...valid, goalkeeperPays: true })).toBe(
+      false
+    );
   });
 });

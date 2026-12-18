@@ -500,7 +500,7 @@ begin
   ) u;
 
   insert into public.racha (name, invite_code, place, weekday, kickoff_time, spot_limit, outfield_per_team)
-  values ('Prova Sorteio', 'ZZZZS2', 'Quadra Sorteio', 1, '19:00', 13, 5)
+  values ('Prova Sorteio', 'ZZZZS2', 'Quadra Sorteio', 1, '19:00', 11, 5)
   returning id into v_racha;
 
   insert into public.member (racha_id, profile_id, role, plays_as, primary_position, secondary_position, stars)
@@ -520,7 +520,7 @@ begin
     racha_id, starts_on, starts_at, place, status, spot_limit, reminder_lead_hours,
     outfield_per_team, game_mode, max_consecutive_wins, tie_rule, tie_return_order,
     consider_position, match_duration_min)
-  select r.id, v_future, time '19:00', 'Quadra Sorteio', 'upcoming', 13, r.reminder_lead_hours,
+  select r.id, v_future, time '19:00', 'Quadra Sorteio', 'upcoming', 11, r.reminder_lead_hours,
     r.outfield_per_team, r.game_mode, r.max_consecutive_wins, r.tie_rule, r.tie_return_order,
     false, r.match_duration_min
   from public.racha r where r.id = v_racha
@@ -685,9 +685,9 @@ begin
   perform pg_temp.assert_that(public.get_event_sort_proposal(v_event) ->> 'state' = 'stale', 'Considerar Posição invalida');
   update public.event set consider_position = false where id = v_event;
   perform pg_temp.assert_that(public.get_event_sort_proposal(v_event) ->> 'state' = 'ready', 'configuração restaurada');
-  update public.event set outfield_per_team = 6 where id = v_event;
+  update public.event set spot_limit = 12, outfield_per_team = 6 where id = v_event;
   perform pg_temp.assert_that(public.get_event_sort_proposal(v_event) ->> 'state' = 'stale', 'Quantidade de linha invalida');
-  update public.event set outfield_per_team = 5 where id = v_event;
+  update public.event set outfield_per_team = 5, spot_limit = 11 where id = v_event;
 
   -- o que NÃO invalida: fila, nome e did_attend
   update public.profile set display_name = 'Ana Renomeada' where id = v_p[1];
@@ -729,8 +729,8 @@ begin
     perform set_config('request.jwt.claim.sub', v_g[v_i]::text, true);
     perform public.confirm_attendance(v_event);
   end loop;
-  perform pg_temp.assert_that((select status from public.event_attendance where event_id = v_event and profile_id = v_g[3]) = 'waitlisted',
-    'Goleiro também respeita o Limite');
+  perform pg_temp.assert_that((select status from public.event_attendance where event_id = v_event and profile_id = v_g[3]) = 'confirmed',
+    'Goleiro confirma direto, mesmo com o Limite cheio');
   perform set_config('request.jwt.claim.sub', v_owner::text, true);
   perform public.update_event(v_event, v_future, time '19:00', 'Quadra Sorteio', false, null::integer, 15::smallint, null::integer);
   v_pr2 := public.prepare_event_sort(v_event);
@@ -783,6 +783,7 @@ begin
   perform pg_temp.assert_that((select status from public.event where id = v_event) = 'upcoming'
     and (select status from public.event_sort where event_id = v_event) = 'draft', 'recusa não deixa meia confirmação');
   -- P10 volta (ocupa a última vaga) e P12 cai na fila: ficará Aguardando inclusão
+  update public.event set spot_limit = private.event_occupancy(v_event) + 1 where id = v_event;
   perform set_config('request.jwt.claim.sub', v_p[10]::text, true);
   perform public.confirm_attendance(v_event);
   perform set_config('request.jwt.claim.sub', v_p[12]::text, true);

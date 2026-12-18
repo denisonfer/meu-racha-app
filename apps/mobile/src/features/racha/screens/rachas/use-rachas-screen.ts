@@ -19,6 +19,7 @@ import {
 } from "../../utils/racha-labels";
 import {
   ACTION_FAILED,
+  attendanceCapacity,
   CANCEL_JOIN_REQUEST_FAILED,
   JOIN_REQUEST_ALREADY_ANSWERED,
   JOIN_REQUEST_CANCELLED,
@@ -141,8 +142,11 @@ export function useRachasScreen() {
                 event.matchState === "open",
               when: formatEventWhen(event.startsOn, event.startsAt),
               place: event.place,
-              confirmedCount: event.confirmedCount,
-              spotLimit: event.spotLimit,
+              capacity: attendanceCapacity({
+                spotLimit: event.spotLimit,
+                lineCount: event.confirmedCount,
+                total: event.confirmedTotal,
+              }),
               myStatus: event.myStatus,
               myQueuePosition: event.myQueuePosition,
               onOpenAttendance: () =>

@@ -25,6 +25,7 @@ export function useUpdateRachaLogistics(id: string) {
             price: logistics.price,
             monthlyPrice: logistics.monthlyPrice,
             spotLimit: logistics.spotLimit,
+            goalkeeperPays: logistics.goalkeeperPays,
           }
       );
     },

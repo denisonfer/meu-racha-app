@@ -33,9 +33,8 @@ type TEventCardProps = {
   isPaid: boolean;
   price: string | null;
   monthlyPrice: string | null;
-  spotLimit: number | null;
   conductorLine: string | null;
-  confirmedCount: number;
+  capacity: { count: number; label: string };
   myStatus: TAttendanceStatus | null;
   myQueuePosition: number | null;
   onOpenAttendance: () => void;
@@ -101,9 +100,8 @@ export const EventCard = ({
   isPaid,
   price,
   monthlyPrice,
-  spotLimit,
   conductorLine,
-  confirmedCount,
+  capacity,
   myStatus,
   myQueuePosition,
   onOpenAttendance,
@@ -180,8 +178,7 @@ export const EventCard = ({
       </View>
     ) : null}
     <EventAttendanceCta
-      confirmedCount={confirmedCount}
-      spotLimit={spotLimit}
+      capacity={capacity}
       myStatus={myStatus}
       myQueuePosition={myQueuePosition}
       onOpenAttendance={onOpenAttendance}

@@ -18,6 +18,7 @@ import {
   planOwnerOver,
   TRANSFER_PLAN_LIMIT,
   ATTENDANCE_SPOT_LIMIT,
+  attendanceCapacity,
   FINISH_EVENT_PAYMENTS_NOT_REVIEWED,
   MATCH_ALREADY_OPEN,
   MATCH_ALREADY_REINFORCED,
@@ -406,5 +407,37 @@ describe("receiptReasonText", () => {
     expect(receiptReasonText("id_used", "x")).toBe(
       "Este ID de transação já foi usado em outro pagamento."
     );
+  });
+});
+
+describe("attendanceCapacity", () => {
+  test("com limite e vagas sobrando", () => {
+    expect(
+      attendanceCapacity({ spotLimit: 10, lineCount: 7, total: 9 })
+    ).toEqual({ count: 7, label: "de 10 vagas" });
+  });
+
+  test("com limite e cheio, goleiro fora da conta", () => {
+    expect(
+      attendanceCapacity({ spotLimit: 10, lineCount: 10, total: 12 })
+    ).toEqual({ count: 10, label: "de 10 vagas · lotado" });
+  });
+
+  test("cheio com limite 1, singular", () => {
+    expect(
+      attendanceCapacity({ spotLimit: 1, lineCount: 1, total: 1 })
+    ).toEqual({ count: 1, label: "de 1 vaga · lotado" });
+  });
+
+  test("sem limite, o total inclui o goleiro", () => {
+    expect(
+      attendanceCapacity({ spotLimit: null, lineCount: 4, total: 5 })
+    ).toEqual({ count: 5, label: "confirmados" });
+  });
+
+  test("singular", () => {
+    expect(
+      attendanceCapacity({ spotLimit: null, lineCount: 1, total: 1 })
+    ).toEqual({ count: 1, label: "confirmado" });
   });
 });

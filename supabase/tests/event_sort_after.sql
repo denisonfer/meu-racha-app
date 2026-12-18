@@ -199,7 +199,7 @@ end $$;
 -- ============================================================
 do $$
 declare
-  j jsonb := pg_temp.fx('um', 6, 2, 3, 8::smallint, true, 2);
+  j jsonb := pg_temp.fx('um', 6, 2, 3, 6::smallint, true, 2);
   v_o uuid := pg_temp.id(j, 'owner');
   v_e uuid := pg_temp.id(j, 'event');
   v_r uuid := pg_temp.id(j, 'racha');
@@ -207,8 +207,8 @@ declare
   v_g uuid[] := array(select pg_temp.id(j, 'gk', i) from generate_series(1, 2) i);
   v_pub jsonb;
 begin
-  perform pg_temp.assert_that(private.event_occupancy(v_e) = 8 and (select spot_limit from public.event where id = v_e) = 8,
-    'limite cheio: 6 de linha + 2 Goleiros = 8');
+  perform pg_temp.assert_that(private.event_occupancy(v_e) = 6 and (select spot_limit from public.event where id = v_e) = 6,
+    'limite cheio: 6 de linha cheios; os 2 Goleiros não contam');
 
   -- Presença livre acabou
   perform pg_temp.as_(v_l[1]);
@@ -236,27 +236,27 @@ begin
   perform pg_temp.as_(v_l[1]);
   v_pub := public.leave_event_sort(v_e, v_l[1]);
   perform pg_temp.assert_that(pg_temp.att(v_e, v_l[1]) = 'left', 'Saída marca left');
-  perform pg_temp.assert_that(private.event_occupancy(v_e) = 7, 'left não ocupa vaga');
+  perform pg_temp.assert_that(private.event_occupancy(v_e) = 5, 'left não ocupa vaga');
   perform pg_temp.assert_that(pg_temp.att(v_e, v_l[7]) = 'waitlisted' and pg_temp.att(v_e, v_l[8]) = 'waitlisted',
     'a fila segue aguardando com a vaga aberta');
   perform pg_temp.assert_that(jsonb_array_length(v_pub -> 'waiting_for_inclusion') = 2, 'Aguardando inclusão lista os 2');
   perform pg_temp.assert_that(v_pub -> 'left' -> 0 ->> 'profile_id' = v_l[1]::text, 'left lista quem saiu');
   perform pg_temp.assert_that((select count(*) from public.list_event_attendance(v_e) where profile_id = v_l[1] and status = 'left') = 1,
     'list_event_attendance mostra left');
-  perform pg_temp.assert_that((select confirmed_count from public.list_open_events(v_r) where id = v_e) = 7
+  perform pg_temp.assert_that((select confirmed_count from public.list_open_events(v_r) where id = v_e) = 5
     and (select sort_confirmed from public.list_open_events(v_r) where id = v_e)
     and (select my_status from public.list_open_events(v_r) where id = v_e) = 'left', 'list_open_events: contagem, flag e left');
-  perform pg_temp.assert_that((select confirmed_count from public.list_my_racha_events() where id = v_e) = 7
+  perform pg_temp.assert_that((select confirmed_count from public.list_my_racha_events() where id = v_e) = 5
     and (select my_status from public.list_my_racha_events() where id = v_e) = 'left', 'list_my_racha_events: left e vaga');
 
   -- aumentar o Limite não promove a fila
   perform pg_temp.as_(v_o);
-  perform public.update_event(v_e, current_date + 14, time '19:00', 'Quadra Pos', true, 20, 10::smallint, 3);
+  perform public.update_event(v_e, current_date + 14, time '19:00', 'Quadra Pos', true, 20, 8::smallint, 3);
   perform pg_temp.assert_that(pg_temp.att(v_e, v_l[7]) = 'waitlisted' and pg_temp.att(v_e, v_l[8]) = 'waitlisted',
     'aumentar o Limite também não promove');
-  perform public.update_event(v_e, current_date + 14, time '19:00', 'Quadra Pos', true, 20, 8::smallint, 3);
+  perform public.update_event(v_e, current_date + 14, time '19:00', 'Quadra Pos', true, 20, 6::smallint, 3);
 
-  -- Inclusão respeita o Limite: 7/8 -> entra um, o outro bate no teto
+  -- Inclusão respeita o Limite: 5/6 -> entra um, o outro bate no teto
   perform pg_temp.as_(v_l[2]);
   perform pg_temp.assert_that(pg_temp.err(format('select public.include_event_sort_member(%L, %L)', v_e, v_l[7])) = 'not_conductor', 'Jogador não inclui');
   perform pg_temp.as_(v_o);
@@ -546,7 +546,7 @@ begin
   perform pg_temp.assert_that(pg_temp.att(v_e, v_g[1]) = 'left' and pg_temp.gk_team(v_e) = 0 and pg_temp.gk_queue(v_e) = 2
     and not exists (select 1 from public.event_sort_goalkeeper where event_id = v_e and person_id = v_g[1]), 'Goleiro saiu: 2 Goleiros, 3 Times, rodízio');
   perform pg_temp.assert_that(pg_temp.passes(v_e, v_g[1]) = 0, 'Goleiro não tem passagem por Time');
-  perform pg_temp.assert_that(private.event_occupancy(v_e) = 11, 'Goleiro que saiu libera a vaga');
+  perform pg_temp.assert_that(private.event_occupancy(v_e) = 9, 'Goleiro que saiu não muda a ocupação: não ocupava vaga');
   perform pg_temp.invariants(v_e, 'cenário 6a');
 
   -- Goleiro volta: 3 >= 3, cada Time com o seu de novo
@@ -771,7 +771,7 @@ $$;
 
 do $$
 declare
-  j jsonb := pg_temp.fx('dez', 8, 2, 1, 11::smallint, false, 1, 0, false);
+  j jsonb := pg_temp.fx('dez', 8, 2, 1, 9::smallint, false, 1, 0, false);
   v_o uuid := pg_temp.id(j, 'owner');
   v_e uuid := pg_temp.id(j, 'event');
   v_l uuid[] := array(select pg_temp.id(j, 'line', i) from generate_series(1, 9) i);
@@ -782,7 +782,7 @@ declare
   v_pub jsonb;
   v_w jsonb;
 begin
-  -- l1..l8 e g1, g2 confirmados; l9 na fila; um Avulso: 11/11. Só l1..l6 e g1 vieram.
+  -- l1..l8 e g1, g2 confirmados; l9 na fila; um Avulso: 9/9 de linha. Só l1..l6 e g1 vieram.
   perform pg_temp.as_(v_o);
   -- direto na tabela: add_guest recusa com fila de espera, e aqui o Avulso já estava lá
   insert into public.event_guest (event_id, display_name, plays_as, primary_position, stars)
@@ -838,16 +838,16 @@ begin
   perform pg_temp.assert_that(pg_temp.err(format('select public.include_event_sort_member(%L, %L)', v_e, v_g[2])) = 'already_participating',
     'Goleiro repetido: already_participating');
 
-  -- confirmado já tem a vaga: o Limite (11/11) não o barra. A fila e o Avulso novo, sim.
-  perform pg_temp.assert_that(private.event_occupancy(v_e) = 10, 'l1 saiu: 10/11');
+  -- confirmado já tem a vaga: o Limite (9/9) não o barra. A fila e o Avulso novo, sim.
+  perform pg_temp.assert_that(private.event_occupancy(v_e) = 8, 'l1 saiu: 8/9 de linha; Goleiros não contam');
   perform public.include_event_sort_member(v_e, v_l[8]);
-  perform pg_temp.assert_that(pg_temp.team_of(v_e, v_l[8]) is not null and private.event_occupancy(v_e) = 10,
+  perform pg_temp.assert_that(pg_temp.team_of(v_e, v_l[8]) is not null and private.event_occupancy(v_e) = 8,
     'confirmado sem veio entra sem ocupar vaga nova');
   perform public.include_event_sort_guest(v_e, 'Avulso Novo', 'OUTFIELD', 'ANY', null, 3::smallint, false);
   select g.id into v_guest2 from public.event_guest g where g.event_id = v_e and g.display_name = 'Avulso Novo';
   perform pg_temp.assert_that((select did_attend from public.event_guest where id = v_guest2) and pg_temp.team_of(v_e, v_guest2) is not null,
     'Avulso incluído nasce com veio e entra no Time');
-  perform pg_temp.assert_that(private.event_occupancy(v_e) = 11, '11/11');
+  perform pg_temp.assert_that(private.event_occupancy(v_e) = 9, '9/9');
   perform pg_temp.assert_that(pg_temp.err(format('select public.include_event_sort_member(%L, %L)', v_e, v_l[9])) = 'spot_limit',
     'fila (waitlisted) continua respeitando o Limite');
   perform pg_temp.assert_that(pg_temp.err(format('select public.include_event_sort_guest(%L, ''Avulso Extra'', ''OUTFIELD'', ''ANY'', null, 3::smallint, false)', v_e)) = 'spot_limit',

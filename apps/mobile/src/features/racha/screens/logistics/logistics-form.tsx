@@ -8,6 +8,7 @@ import { PixKeyHolderField } from "../../components/pix-key-holder-field";
 import { TRacha } from "../../racha-types";
 import { TPixKeyValue } from "../../utils/pix-key-input";
 import {
+  GOALKEEPER_PAYS_HINT,
   MONTHLY_PRICE_HINT,
   PRICE_HINT,
   SLOT_HINT,
@@ -54,6 +55,7 @@ export const LogisticsForm = ({
     setMonthlyPriceText,
     setSpotLimitText,
     setPayerTargetText,
+    setGoalkeeperPays,
     save,
   } = useLogisticsForm(racha, pixKey);
 
@@ -185,6 +187,30 @@ export const LogisticsForm = ({
                 maxLength={4}
                 isDisabled={isSaving}
               />
+              <View style={styles.paidHeader2}>
+                <View style={styles.grow}>
+                  <Text style={styles.bold}>Goleiro paga</Text>
+                  <Text preset="small" color="muted">
+                    {GOALKEEPER_PAYS_HINT}
+                  </Text>
+                </View>
+                <Switch
+                  value={values.goalkeeperPays}
+                  onValueChange={setGoalkeeperPays}
+                  disabled={isSaving}
+                  accessibilityLabel="Goleiro paga"
+                  trackColor={{
+                    false: theme.colors.mutedDisabled,
+                    true: theme.colors.action,
+                  }}
+                  thumbColor={
+                    values.goalkeeperPays
+                      ? theme.colors.onAction
+                      : theme.colors.muted
+                  }
+                  ios_backgroundColor={theme.colors.mutedDisabled}
+                />
+              </View>
               <PixKeyField {...pixField} isDisabled={isSaving} />
               <PixKeyHolderField {...holderField} isDisabled={isSaving} />
             </View>
@@ -251,6 +277,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: theme.space[16],
     padding: theme.space[16],
+  },
+  paidHeader2: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.space[16],
   },
   paidBody: {
     gap: theme.space[16],

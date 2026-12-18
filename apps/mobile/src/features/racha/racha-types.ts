@@ -50,6 +50,7 @@ export type TRacha = {
   monthlyPrice: number | null;
   spotLimit: number | null;
   payerTarget: number | null;
+  goalkeeperPays: boolean;
   reminderHours: TReminderHours;
   // o Pro do Dono libera os Lembretes automáticos; vem calculado do banco
   ownerIsPro: boolean;
@@ -76,6 +77,7 @@ export type TRachaLogistics = {
   monthlyPrice: number | null;
   spotLimit: number | null;
   payerTarget: number | null;
+  goalkeeperPays: boolean;
 };
 
 export type TRachaPixKey = {
@@ -184,6 +186,7 @@ export type TMyRachaEvent = {
   startsAt: string;
   place: string;
   confirmedCount: number;
+  confirmedTotal: number;
   spotLimit: number | null;
   myStatus: TAttendanceStatus | null;
   myQueuePosition: number | null;
@@ -213,6 +216,7 @@ export type TOpenEvent = {
   conductorId: string | null;
   conductorName: string | null;
   confirmedCount: number;
+  confirmedTotal: number;
   myStatus: TAttendanceStatus | null;
   myQueuePosition: number | null;
   sortConfirmed: boolean;
@@ -248,6 +252,8 @@ export type TAttendancePerson = {
   queuePosition: number | null;
   didAttend: boolean;
   isPaidEffective: boolean;
+  // goleiro com "Goleiro paga" desligada: o banco decide, a linha só esconde o pagou
+  isPaymentExempt: boolean;
   isMonthlyPass: boolean;
   playsAs: TPlaysAs;
   primaryPosition: TPosition | null;

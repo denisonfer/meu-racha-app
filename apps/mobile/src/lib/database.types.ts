@@ -44,6 +44,7 @@ export type Database = {
           ended_by: string | null;
           ended_by_system: boolean;
           game_mode: Database["public"]["Enums"]["game_mode"];
+          goalkeeper_pays: boolean;
           id: string;
           is_paid: boolean;
           match_duration_min: number | null;
@@ -78,6 +79,7 @@ export type Database = {
           ended_by?: string | null;
           ended_by_system?: boolean;
           game_mode: Database["public"]["Enums"]["game_mode"];
+          goalkeeper_pays?: boolean;
           id?: string;
           is_paid?: boolean;
           match_duration_min?: number | null;
@@ -111,6 +113,7 @@ export type Database = {
           ended_by?: string | null;
           ended_by_system?: boolean;
           game_mode?: Database["public"]["Enums"]["game_mode"];
+          goalkeeper_pays?: boolean;
           id?: string;
           is_paid?: boolean;
           match_duration_min?: number | null;
@@ -1550,6 +1553,7 @@ export type Database = {
           consider_position: boolean;
           created_at: string;
           game_mode: Database["public"]["Enums"]["game_mode"];
+          goalkeeper_pays: boolean;
           id: string;
           invite_code: string;
           is_paid: boolean;
@@ -1579,6 +1583,7 @@ export type Database = {
           consider_position?: boolean;
           created_at?: string;
           game_mode?: Database["public"]["Enums"]["game_mode"];
+          goalkeeper_pays?: boolean;
           id?: string;
           invite_code: string;
           is_paid?: boolean;
@@ -1605,6 +1610,7 @@ export type Database = {
           consider_position?: boolean;
           created_at?: string;
           game_mode?: Database["public"]["Enums"]["game_mode"];
+          goalkeeper_pays?: boolean;
           id?: string;
           invite_code?: string;
           is_paid?: boolean;
@@ -2190,6 +2196,7 @@ export type Database = {
           guest_id: string;
           is_monthly_pass: boolean;
           is_paid_effective: boolean;
+          is_payment_exempt: boolean;
           is_super_star: boolean;
           kind: string;
           my_credit_balance: number;
@@ -2235,6 +2242,7 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: {
           confirmed_count: number;
+          confirmed_total: number;
           id: string;
           match_away_score: number;
           match_home_score: number;
@@ -2258,6 +2266,7 @@ export type Database = {
           conductor_id: string;
           conductor_name: string;
           confirmed_count: number;
+          confirmed_total: number;
           id: string;
           is_paid: boolean;
           match_away_score: number;
@@ -2488,6 +2497,7 @@ export type Database = {
       };
       update_racha_logistics: {
         Args: {
+          p_goalkeeper_pays?: boolean;
           p_is_paid: boolean;
           p_kickoff_time: string;
           p_min_age: number;

@@ -14,8 +14,7 @@ type TRachaCardEvent = {
   isMatchLive: boolean;
   when: string;
   place: string;
-  confirmedCount: number;
-  spotLimit: number | null;
+  capacity: { count: number; label: string };
   myStatus: TAttendanceStatus | null;
   myQueuePosition: number | null;
   onOpenAttendance: () => void;
@@ -92,8 +91,7 @@ export const RachaCard = ({
             </Text>
           </View>
           <EventAttendanceCta
-            confirmedCount={event.confirmedCount}
-            spotLimit={event.spotLimit}
+            capacity={event.capacity}
             myStatus={event.myStatus}
             myQueuePosition={event.myQueuePosition}
             onOpenAttendance={event.onOpenAttendance}

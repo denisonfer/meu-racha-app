@@ -37,6 +37,7 @@ import {
   POSITION_DETAIL_SELF_TITLE,
   positionDetailSelfText,
   resenhaSummarySegments,
+  attendanceCapacity,
   SEASON_HOME_FALLBACK,
   seasonHomeMine,
 } from "../../utils/racha-messages";
@@ -341,9 +342,12 @@ export function useRachaHomeScreen() {
         shownEvent.isPaid && racha?.monthlyPrice != null
           ? applyBrlMask(String(racha.monthlyPrice))
           : null,
-      spotLimit: shownEvent.spotLimit,
       conductorLine: conductorLine(shownEvent),
-      confirmedCount: shownEvent.confirmedCount,
+      capacity: attendanceCapacity({
+        spotLimit: shownEvent.spotLimit,
+        lineCount: shownEvent.confirmedCount,
+        total: shownEvent.confirmedTotal,
+      }),
       myStatus: shownEvent.myStatus,
       myQueuePosition: shownEvent.myQueuePosition,
       onOpenAttendance: () => openAttendance(shownEvent.id),
