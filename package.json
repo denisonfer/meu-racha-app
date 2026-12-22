@@ -10,6 +10,8 @@
     "start": "cd apps/mobile && bunx expo start",
     "ios": "cd apps/mobile && bunx expo run:ios",
     "android": "cd apps/mobile && bunx expo run:android",
+    "android:release:check": "python3 scripts/android_release.py --check-only",
+    "android:release": "python3 scripts/android_release.py",
     "e2e:metro": "cd apps/mobile && EXPO_PUBLIC_E2E=1 bunx expo start --port 8082",
     "e2e": "bun apps/mobile/.maestro/run.ts",
     "test": "bun run functions:check && bun run --filter '*' test && bun test supabase/functions",

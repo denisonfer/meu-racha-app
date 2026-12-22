@@ -141,6 +141,25 @@ O `supabase link` fica gravado no repositório. Relinke antes de cada `db push`,
 
 3. O Free pausa o Homolog depois de 1 semana sem uso. Entre rodadas de teste, reative-o no painel.
 
+### Trava antes de gerar AAB de loja
+
+Gere o AAB de loja somente com `bun run android:release`. Antes, use
+`bun run android:release:check` para conferir sem iniciar o Gradle. Os comandos
+consultam Produção (`meu-racha`) e Homolog (`meu-racha-homolog`); o build só
+começa se ambos estiverem ativos e o histórico remoto de migrations corresponder
+por completo ao local. A trava não aplica migrations. Se bloquear, investigue a
+divergência, obtenha a autorização necessária, aplique as migrations nos dois
+ambientes pela rotina acima e rode a conferência de novo. Não gere o AAB de loja
+direto com `:app:bundleRelease`.
+
+Depois do build, instale no aparelho a versão derivada desse AAB (pelo teste
+interno da Play ou com `bundletool`), entre no Homolog pelo DevHub e abra um
+Racha existente. Confirme também os fluxos das mudanças incluídas antes de
+entregar o artefato para upload. Registre versionCode, hash do AAB e os
+históricos de migration conferidos. A autorização para um build não autoriza
+publicação de migrations. AAB não é instalável diretamente; veja a
+[documentação do Expo](https://docs.expo.dev/build-reference/apk/).
+
 ### Assinatura Pro (RevenueCat)
 
 O Homolog tem projeto RevenueCat e é onde a compra de teste roda, pelo Android, com testador de licença da Play. A produção entra com a abertura da venda (spec "Lembretes Pro"); o roteiro dela está depois do roteiro do Homolog, abaixo.
