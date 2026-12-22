@@ -316,6 +316,7 @@ async function createRacha(
       ? {}
       : { p_match_duration_min: rules.matchDurationMin }),
     ...(minAge === null ? {} : { p_min_age: minAge }),
+    p_sort_by_arrival: rules.sortByArrival,
     p_yellow_card_mode: rules.yellowCardMode,
     p_yellow_out_min: rules.yellowOutMin,
   });
@@ -353,7 +354,7 @@ async function getRacha(id: string, userId: string): Promise<TRacha> {
   const { data, error, status } = await supabase
     .from("racha")
     .select(
-      "id, name, invite_code, place, weekday, kickoff_time, is_paid, price, monthly_price, spot_limit, payer_target, goalkeeper_pays, outfield_per_team, game_mode, max_consecutive_wins, tie_rule, tie_return_order, consider_position, match_duration_min, yellow_card_mode, yellow_out_min, min_age, admin_limit, reminder_hours, owner_is_pro, members:member(count), me:member(role), pending:join_request(count)"
+      "id, name, invite_code, place, weekday, kickoff_time, is_paid, price, monthly_price, spot_limit, payer_target, goalkeeper_pays, outfield_per_team, game_mode, max_consecutive_wins, tie_rule, tie_return_order, consider_position, sort_by_arrival, match_duration_min, yellow_card_mode, yellow_out_min, min_age, admin_limit, reminder_hours, owner_is_pro, members:member(count), me:member(role), pending:join_request(count)"
     )
     .eq("id", id)
     .eq("members.is_active", true)
@@ -397,6 +398,7 @@ async function getRacha(id: string, userId: string): Promise<TRacha> {
       tieReturnOrder: data.tie_return_order,
       considerPosition: data.consider_position,
       matchDurationMin: data.match_duration_min,
+      sortByArrival: data.sort_by_arrival,
       yellowCardMode: data.yellow_card_mode,
       yellowOutMin: data.yellow_out_min,
     },
@@ -569,6 +571,7 @@ async function updateRacha(
       tie_return_order: settings.rules.tieReturnOrder,
       consider_position: settings.rules.considerPosition,
       match_duration_min: settings.rules.matchDurationMin,
+      sort_by_arrival: settings.rules.sortByArrival,
       yellow_card_mode: settings.rules.yellowCardMode,
       yellow_out_min: settings.rules.yellowOutMin,
     })
@@ -1029,6 +1032,7 @@ async function listEventAttendance(eventId: string): Promise<TAttendanceList> {
       status: kind === "guest" && row.status !== "left" ? null : row.status,
       queuePosition: row.queue_position ?? null,
       didAttend: row.did_attend,
+      arrivedAt: row.arrived_at ?? null,
       isPaidEffective: row.is_paid_effective,
       isPaymentExempt: row.is_payment_exempt,
       isMonthlyPass: row.is_monthly_pass,

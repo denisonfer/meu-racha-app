@@ -8,6 +8,7 @@ const person = (over: Partial<TAttendancePerson>): TAttendancePerson =>
     profileId: null,
     guestId: null,
     didAttend: false,
+    arrivedAt: null,
     isPaidEffective: false,
     ...over,
   }) as TAttendancePerson;

@@ -7,6 +7,7 @@ import {
   LAYER_GROUPS,
   layerGroupKey,
   memberPermissions,
+  sortConfirmedByArrival,
 } from "@meu-racha/domain";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,7 +33,7 @@ import {
 } from "../../racha-types";
 import { attendanceCta } from "../../utils/attendance-cta";
 import { buildAttendanceListItems } from "../../utils/attendance-list-items";
-import { brasiliaNow } from "../../utils/brasilia-now";
+import { brasiliaNow, brasiliaTime } from "../../utils/brasilia-now";
 import { eventKicker } from "../../utils/racha-labels";
 import { busyKeyOf, isRowBusy } from "../../utils/attendance-busy";
 import { isPaidLocked } from "../../utils/attendance-paid-lock";
@@ -66,6 +67,7 @@ import {
   receiptQueueText,
   receiptReviewA11y,
   POSITION_DETAIL_COMPLETE,
+  POSITION_DETAIL_PENDING_GROUP,
   POSITION_DETAIL_PRESENCE_TEXT,
   POSITION_DETAIL_SELF_TITLE,
   positionDetailPendingTitle,
@@ -382,6 +384,18 @@ export function useAttendanceScreen() {
           : undefined,
     };
 
+    const arrivalTime =
+      person.didAttend && person.arrivedAt !== null
+        ? brasiliaTime(new Date(person.arrivedAt.replace(/\.\d+/, "")))
+        : null;
+    const pendingPositionLabel =
+      section === "confirmed" && isLayered && isLayerPending(person)
+        ? POSITION_DETAIL_PENDING_GROUP
+        : null;
+    const identityLabel = arrivalTime
+      ? `${person.name}, chegou às ${arrivalTime}`
+      : person.name;
+
     const view = {
       name: person.name,
       initials: person.initials,
@@ -394,6 +408,8 @@ export function useAttendanceScreen() {
             ? ("monthly" as const)
             : null,
       positionText: formatPosition(person),
+      pendingPositionLabel,
+      arrivalTime,
       paymentNote: withAwaitingOwner(
         person.paymentNote ??
           (section === "waitlisted" &&
@@ -421,7 +437,9 @@ export function useAttendanceScreen() {
       isAttendedDisabled: false,
       isPaidDisabled: false,
       isChecksBusy: isRowBusy(busyKeys, person),
-      accessibilityLabel: person.name,
+      accessibilityLabel: pendingPositionLabel
+        ? `${identityLabel}, ${pendingPositionLabel}`
+        : identityLabel,
       actions:
         actions.length > 0
           ? actions.map(({ label, accessibilityLabel }) => ({
@@ -560,10 +578,12 @@ export function useAttendanceScreen() {
 
   const list = buildAttendanceListItems({
     isAdmin,
-    confirmedCount: confirmed.length,
-    confirmedGroups: groupPeople(confirmed, "confirmed"),
-    // em Evento 8+ o grupo "Posição pendente" precisa aparecer mesmo sozinho
-    showConfirmedGroupTitles: isLayered || confirmed.length > 1,
+    confirmedRows: sortConfirmedByArrival(
+      confirmed.map((person) => ({
+        ...person,
+        id: person.profileId ?? person.guestId ?? "",
+      }))
+    ).map((person) => toRow(person, "confirmed")),
     waitlistedRows: waitlisted.map((person) => toRow(person, "waitlisted")),
     waitlistedTitle: `${sortConfirmed ? SORT_WAITING_TITLE : "Lista de espera"} · ${waitlisted.length}`,
     leftGroups: groupPeople(left, "left"),

@@ -92,6 +92,10 @@ describe("formatRulesSummary", () => {
   }
 });
 
+test("ordem de chegada vem ligada por padrão", () => {
+  expect(DEFAULT_RACHA_RULES.sortByArrival).toBe(true);
+});
+
 describe("isSameRules", () => {
   test("cópia com os mesmos valores é igual", () => {
     expect(isSameRules(DEFAULT_RACHA_RULES, { ...DEFAULT_RACHA_RULES })).toBe(
@@ -106,6 +110,7 @@ describe("isSameRules", () => {
     tieRule: "PENALTIES",
     tieReturnOrder: "TEAM_ORDER",
     considerPosition: true,
+    sortByArrival: false,
     matchDurationMin: null,
     yellowCardMode: "mark",
     yellowOutMin: 5,

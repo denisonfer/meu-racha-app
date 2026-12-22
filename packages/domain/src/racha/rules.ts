@@ -12,6 +12,7 @@ export type TRachaRules = {
   tieRule: TTieRule; // não vale em ROTATION, mas fica guardado
   tieReturnOrder: TTieReturnOrder; // só vale em BOTH_OUT
   considerPosition: boolean;
+  sortByArrival: boolean;
   matchDurationMin: number | null; // null = sem relógio
   yellowCardMode: TYellowCardMode;
   yellowOutMin: number; // só vale em timed, mas fica guardado
@@ -52,6 +53,7 @@ export const DEFAULT_RACHA_RULES: TRachaRules = {
   tieRule: "BOTH_OUT",
   tieReturnOrder: "RANDOM",
   considerPosition: false,
+  sortByArrival: true,
   matchDurationMin: 10,
   yellowCardMode: "timed",
   yellowOutMin: 2,

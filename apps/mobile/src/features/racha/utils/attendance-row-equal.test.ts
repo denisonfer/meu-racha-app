@@ -4,6 +4,8 @@ import { sameRowProps } from "./attendance-row-equal";
 const base = {
   name: "Ana",
   didAttend: false,
+  arrivalTime: null as string | null,
+  pendingPositionLabel: null as string | null,
   isChecksBusy: false,
   onOpen: () => {},
 };
@@ -18,6 +20,19 @@ describe("sameRowProps", () => {
   test("um campo primitivo diferente muda a linha", () => {
     expect(sameRowProps(base, { ...base, didAttend: true })).toBe(false);
     expect(sameRowProps(base, { ...base, isChecksBusy: true })).toBe(false);
+  });
+
+  test("hora do banco atualiza a linha mesmo com o veio já marcado", () => {
+    const pending = { ...base, didAttend: true };
+    expect(sameRowProps(pending, { ...pending, arrivalTime: "19:04" })).toBe(
+      false
+    );
+  });
+
+  test("só a indicação de posição pendente já muda a linha", () => {
+    const pending = { ...base, pendingPositionLabel: "Posição pendente" };
+    expect(sameRowProps(base, pending)).toBe(false);
+    expect(sameRowProps(pending, base)).toBe(false);
   });
 
   test("callback novo muda a linha (precisa ser estável)", () => {

@@ -9,11 +9,18 @@ const brasiliaClock = new Intl.DateTimeFormat("en-CA", {
   hourCycle: "h23",
 });
 
-export function brasiliaNow(): string {
-  const parts = Object.fromEntries(
-    brasiliaClock
-      .formatToParts(new Date())
-      .map(({ type, value }) => [type, value])
+function brasiliaParts(date: Date) {
+  return Object.fromEntries(
+    brasiliaClock.formatToParts(date).map(({ type, value }) => [type, value])
   );
+}
+
+export function brasiliaTime(date: Date): string {
+  const { hour, minute } = brasiliaParts(date);
+  return `${hour}:${minute}`;
+}
+
+export function brasiliaNow(): string {
+  const parts = brasiliaParts(new Date());
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
 }

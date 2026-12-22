@@ -15,9 +15,7 @@ const group = (key: string, ...keys: string[]) => ({
 
 const empty: TAttendanceSections<TRow> = {
   isAdmin: false,
-  confirmedCount: 0,
-  confirmedGroups: [],
-  showConfirmedGroupTitles: false,
+  confirmedRows: [],
   waitlistedRows: [],
   waitlistedTitle: "Lista de espera",
   leftGroups: [],
@@ -34,30 +32,32 @@ describe("buildAttendanceListItems", () => {
     expect(buildAttendanceListItems(empty)).toEqual({ items: [], tail: 0 });
   });
 
-  test("grupo sem título: primeira linha a 12, demais coladas, cauda 8", () => {
+  test("Confirmados: primeira linha a 12, demais coladas, cauda 8", () => {
     const { items, tail } = buildAttendanceListItems({
       ...empty,
-      confirmedCount: 2,
-      confirmedGroups: [group("A", "a1", "a2")],
+      confirmedRows: rows("a1", "a2"),
     });
     expect(items.map((i) => [i.key, i.spaceBefore])).toEqual([
-      ["confirmed:A:a1", 12],
-      ["confirmed:A:a2", 0],
+      ["confirmed:a1", 12],
+      ["confirmed:a2", 0],
     ]);
     expect(tail).toBe(8);
   });
 
-  test("Admin com títulos: colHead, título e grupo seguinte somam as margens", () => {
+  test("Admin: Confirmados seguem o cabeçalho e Saíram mantém os grupos", () => {
     const { items } = buildAttendanceListItems({
       ...empty,
       isAdmin: true,
-      confirmedCount: 2,
-      confirmedGroups: [group("A", "a1"), group("B", "b1")],
-      showConfirmedGroupTitles: true,
+      confirmedRows: rows("a2", "a1"),
+      leftGroups: [group("A", "l1"), group("B", "l2")],
+      showLeftGroupTitles: true,
     });
     expect(items.map((i) => [i.type, i.spaceBefore])).toEqual([
       ["colHead", 12],
-      ["groupTitle", 16],
+      ["row", 16],
+      ["row", 0],
+      ["sectionHead", 38],
+      ["groupTitle", 22],
       ["row", 2],
       ["groupTitle", 20],
       ["row", 2],

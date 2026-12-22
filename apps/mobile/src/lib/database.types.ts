@@ -60,6 +60,7 @@ export type Database = {
           racha_id: string;
           reminder_lead_hours: number;
           reminder_sent_until: string;
+          sort_by_arrival: boolean;
           spot_limit: number | null;
           starts_at: string;
           starts_on: string;
@@ -95,6 +96,7 @@ export type Database = {
           racha_id: string;
           reminder_lead_hours: number;
           reminder_sent_until?: string;
+          sort_by_arrival?: boolean;
           spot_limit?: number | null;
           starts_at: string;
           starts_on: string;
@@ -129,6 +131,7 @@ export type Database = {
           racha_id?: string;
           reminder_lead_hours?: number;
           reminder_sent_until?: string;
+          sort_by_arrival?: boolean;
           spot_limit?: number | null;
           starts_at?: string;
           starts_on?: string;
@@ -164,6 +167,7 @@ export type Database = {
       };
       event_attendance: {
         Row: {
+          arrived_at: string | null;
           did_attend: boolean;
           event_id: string;
           profile_id: string;
@@ -172,6 +176,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          arrived_at?: string | null;
           did_attend?: boolean;
           event_id: string;
           profile_id: string;
@@ -179,6 +184,7 @@ export type Database = {
           waitlisted_at?: string | null;
         };
         Update: {
+          arrived_at?: string | null;
           did_attend?: boolean;
           event_id?: string;
           profile_id?: string;
@@ -314,6 +320,7 @@ export type Database = {
       };
       event_guest: {
         Row: {
+          arrived_at: string | null;
           did_attend: boolean;
           display_name: string;
           event_id: string;
@@ -332,6 +339,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          arrived_at?: string | null;
           did_attend?: boolean;
           display_name: string;
           event_id: string;
@@ -349,6 +357,7 @@ export type Database = {
           stars?: number | null;
         };
         Update: {
+          arrived_at?: string | null;
           did_attend?: boolean;
           display_name?: string;
           event_id?: string;
@@ -1569,6 +1578,7 @@ export type Database = {
           price: number | null;
           reminder_hours: number[];
           reminder_lead_hours: number;
+          sort_by_arrival: boolean;
           spot_limit: number | null;
           tie_return_order: Database["public"]["Enums"]["tie_return_order"];
           tie_rule: Database["public"]["Enums"]["tie_rule"];
@@ -1599,6 +1609,7 @@ export type Database = {
           price?: number | null;
           reminder_hours?: number[];
           reminder_lead_hours?: number;
+          sort_by_arrival?: boolean;
           spot_limit?: number | null;
           tie_return_order?: Database["public"]["Enums"]["tie_return_order"];
           tie_rule?: Database["public"]["Enums"]["tie_rule"];
@@ -1626,6 +1637,7 @@ export type Database = {
           price?: number | null;
           reminder_hours?: number[];
           reminder_lead_hours?: number;
+          sort_by_arrival?: boolean;
           spot_limit?: number | null;
           tie_return_order?: Database["public"]["Enums"]["tie_return_order"];
           tie_rule?: Database["public"]["Enums"]["tie_rule"];
@@ -2024,6 +2036,7 @@ export type Database = {
           p_name: string;
           p_outfield_per_team: number;
           p_place: string;
+          p_sort_by_arrival?: boolean;
           p_tie_return_order: Database["public"]["Enums"]["tie_return_order"];
           p_tie_rule: Database["public"]["Enums"]["tie_rule"];
           p_yellow_card_mode?: Database["public"]["Enums"]["yellow_card_mode"];
@@ -2186,6 +2199,7 @@ export type Database = {
       list_event_attendance: {
         Args: { p_event_id: string };
         Returns: {
+          arrived_at: string;
           avatar_path: string;
           cash_paid_amount: number;
           credit_applied_amount: number;

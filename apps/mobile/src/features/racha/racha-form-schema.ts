@@ -52,6 +52,7 @@ const rachaRulesSchema = z.object({
     .min(MATCH_DURATION_MIN, MATCH_DURATION_INVALID)
     .max(MATCH_DURATION_MAX, MATCH_DURATION_INVALID)
     .nullable(),
+  sortByArrival: z.boolean(),
   yellowCardMode: z.enum(["timed", "mark"]),
   // em mark os minutos ficam guardados, mas continuam na faixa do banco
   yellowOutMin: z

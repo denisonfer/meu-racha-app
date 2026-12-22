@@ -223,6 +223,30 @@ export const RulesSection = ({
             />
           </View>
 
+          <View style={[styles.field, styles.divided, styles.row]}>
+            <View style={styles.rowTexts}>
+              <Text style={styles.bold}>Ordem de chegada no Sorteio</Text>
+              <Text preset="small" color="muted">
+                Quem chega primeiro começa jogando. Desligada, o Time incompleto
+                é sorteado.
+              </Text>
+            </View>
+            <Switch
+              value={rules.sortByArrival}
+              onValueChange={(value) => onChange("sortByArrival", value)}
+              disabled={isDisabled}
+              accessibilityLabel="Ordem de chegada no Sorteio"
+              trackColor={{
+                false: theme.colors.mutedDisabled,
+                true: theme.colors.action,
+              }}
+              thumbColor={
+                rules.sortByArrival ? theme.colors.onAction : theme.colors.muted
+              }
+              ios_backgroundColor={theme.colors.mutedDisabled}
+            />
+          </View>
+
           <View style={[styles.field, styles.divided]}>
             <OptionalNumberField
               label="Duração da partida"

@@ -1,13 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CancelledError,
+  type Mutation,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { rachaApi } from "../racha-api";
 import type {
   TAttendanceList,
+  TAttendancePerson,
   TAttendanceStatus,
   TAttendanceTarget,
   TGuestInput,
 } from "../racha-types";
 import {
   isTarget,
+  patchPerson,
   withAttended,
   withPaid,
 } from "../utils/attendance-optimistic";
@@ -40,6 +48,10 @@ function invalidateAttendanceQueries(
   });
 }
 
+// Uma tentativa automática reutiliza a promessa, mas pode ler gravações
+// concluídas durante a espera. Só a queryFn conhece o início de cada tentativa.
+const pendingOnRetry = new WeakMap<Promise<unknown>, WeakSet<Mutation>>();
+
 export function useEventAttendance(
   rachaId: string,
   eventId: string,
@@ -47,7 +59,17 @@ export function useEventAttendance(
 ) {
   return useQuery({
     queryKey: eventAttendanceKey(rachaId, eventId),
-    queryFn: () => rachaApi.listEventAttendance(eventId),
+    queryFn: ({ client, queryKey }) => {
+      const query = client.getQueryCache().find({ queryKey });
+      if (query?.promise && pendingOnRetry.has(query.promise)) {
+        const pending = client.getMutationCache().findAll({
+          mutationKey: attendanceCheckKey(rachaId, eventId),
+          status: "pending",
+        });
+        pendingOnRetry.set(query.promise, new WeakSet(pending));
+      }
+      return rachaApi.listEventAttendance(eventId);
+    },
     enabled,
   });
 }
@@ -59,7 +81,7 @@ export function useAttendanceAdmin(rachaId: string, eventId: string) {
   const checkKey = attendanceCheckKey(rachaId, eventId);
 
   // Com check em andamento a lista fica de fora: a recarga traria o valor antigo
-  // da linha que ainda está salvando. O último check recarrega no onSettled dele.
+  // da linha que ainda está salvando. O último check recarrega ao terminar.
   const settle = () => {
     invalidateAttendanceQueries(
       queryClient,
@@ -69,22 +91,15 @@ export function useAttendanceAdmin(rachaId: string, eventId: string) {
     );
   };
 
-  // o próprio check ainda conta como em andamento dentro do onSettled
-  const settleCheck = () => {
-    if (queryClient.isMutating({ mutationKey: checkKey }) === 1) {
-      invalidateAttendanceQueries(queryClient, rachaId, eventId);
-    }
-  };
-
   const listKey = eventAttendanceKey(rachaId, eventId);
   type TCheckKind = "attended" | "paid";
-  type TCheckContext = { previous: boolean | undefined };
+  type TCheckContext = {
+    finish?: () =>
+      | Pick<TAttendancePerson, "didAttend" | "arrivedAt">
+      | Pick<TAttendancePerson, "isPaidEffective">;
+  };
 
-  // Otimista só no campo da pessoa tocada. No onSettled, a recarga só roda na
-  // última checagem em andamento, para não trazer de volta o valor antigo de
-  // uma linha que ainda está salvando.
   const optimisticCheck = <TVars extends { target: TAttendanceTarget }>(
-    field: "didAttend" | "isPaidEffective",
     kind: TCheckKind,
     apply: (
       list: TAttendanceList,
@@ -98,28 +113,72 @@ export function useAttendanceAdmin(rachaId: string, eventId: string) {
     onMutate: async (vars: TVars): Promise<TCheckContext> => {
       await queryClient.cancelQueries({ queryKey: listKey });
       const list = queryClient.getQueryData<TAttendanceList>(listKey);
-      const previous = list?.people.find((p) => isTarget(p, vars.target))?.[
-        field
-      ];
-      if (list) {
-        queryClient.setQueryData(
-          listKey,
-          apply(list, vars.target, valueOf(vars))
+      const person = list?.people.find((p) => isTarget(p, vars.target));
+      if (!list || !person) return {};
+      // A recarga pode atualizar outros campos da mesma pessoa enquanto salva.
+      const value = valueOf(vars);
+      const fields = (row: TAttendancePerson) =>
+        kind === "attended"
+          ? { didAttend: row.didAttend, arrivedAt: row.arrivedAt }
+          : { isPaidEffective: row.isPaidEffective };
+      let previous = fields(person);
+      queryClient.setQueryData(listKey, apply(list, vars.target, value));
+
+      // Outro Admin pode ter gravado o mesmo campo. A reversão deve usar
+      // a última leitura do banco, antes de reaplicar o toque pendente.
+      const cache = queryClient.getQueryCache();
+      const query = cache.find<TAttendanceList>({ queryKey: listKey });
+      const unsubscribe = cache.subscribe((event) => {
+        if (
+          event.type !== "updated" ||
+          event.query !== query ||
+          event.action.type !== "success" ||
+          event.action.manual
+        )
+          return;
+        const saved = query.state.data?.people.find((p) =>
+          isTarget(p, vars.target)
         );
-      }
-      return { previous };
+        if (saved) previous = fields(saved);
+      });
+      return {
+        finish: () => {
+          unsubscribe();
+          return previous;
+        },
+      };
     },
-    onError: (
-      _error: Error,
+    onSettled: (
+      _data: unknown,
+      _error: Error | null,
       vars: TVars,
       context: TCheckContext | undefined
     ) => {
-      if (context?.previous === undefined) return;
-      queryClient.setQueryData<TAttendanceList>(listKey, (list) =>
-        list ? apply(list, vars.target, context.previous as boolean) : list
-      );
+      // Dois onSettled simultâneos ainda contam ambos como pendentes. O cache
+      // publica o resultado de cada toque depois de atualizar o estado, mesmo
+      // que a tela já tenha fechado.
+      const unsubscribe = queryClient.getMutationCache().subscribe((event) => {
+        if (
+          event.type !== "updated" ||
+          (event.action.type !== "success" && event.action.type !== "error") ||
+          event.mutation.state.variables !== vars ||
+          event.mutation.state.context !== context
+        )
+          return;
+        unsubscribe();
+        // Em onError o toque ainda está pendente e uma leitura simultânea
+        // pode reaplicá-lo logo depois da reversão.
+        const previous = context?.finish?.();
+        if (event.action.type === "error" && previous) {
+          queryClient.setQueryData<TAttendanceList>(listKey, (list) =>
+            list ? patchPerson(list, vars.target, previous) : list
+          );
+        }
+        if (queryClient.isMutating({ mutationKey: checkKey }) === 0) {
+          invalidateAttendanceQueries(queryClient, rachaId, eventId);
+        }
+      });
     },
-    onSettled: settleCheck,
   });
 
   const setForMember = useMutation({
@@ -141,12 +200,7 @@ export function useAttendanceAdmin(rachaId: string, eventId: string) {
       target: TAttendanceTarget;
       didAttend: boolean;
     }) => rachaApi.setAttendanceAttended(eventId, target, didAttend),
-    ...optimisticCheck(
-      "didAttend",
-      "attended",
-      withAttended,
-      (vars) => vars.didAttend
-    ),
+    ...optimisticCheck("attended", withAttended, (vars) => vars.didAttend),
   });
 
   const setPaid = useMutation({
@@ -157,12 +211,7 @@ export function useAttendanceAdmin(rachaId: string, eventId: string) {
       target: TAttendanceTarget;
       paid: boolean;
     }) => rachaApi.setAttendancePaid(eventId, target, paid),
-    ...optimisticCheck(
-      "isPaidEffective",
-      "paid",
-      withPaid,
-      (vars) => vars.paid
-    ),
+    ...optimisticCheck("paid", withPaid, (vars) => vars.paid),
   });
 
   const addGuest = useMutation({
@@ -206,39 +255,69 @@ export function useAttendanceAdmin(rachaId: string, eventId: string) {
     },
   });
 
-  // Recarrega a lista e reaplica por cima os checks que ainda salvam: a resposta
-  // do servidor traz o valor antigo dessas linhas, mas a seção das outras já vale.
   const refreshList = async () => {
-    // O onMutate de um check cancela a recarga com revert: o fetch resolve sem
-    // erro e com a lista antiga. Não dá para medir pelo dataUpdatedAt, porque o
-    // setQueryData do otimista também o avança. Repete se algum check foi
-    // submetido durante a tentativa; o erro (sem rede) e a query ausente param o laço.
+    const checksForEvent = () =>
+      queryClient.getMutationCache().findAll({ mutationKey: checkKey });
+    let checks;
     for (;;) {
-      const startedAt = Date.now();
+      // A resposta pode ser anterior a um toque que terminou durante a leitura.
+      // Guardamos as instâncias pendentes para distinguir esses sucessos dos antigos.
+      const initialStatus = new Map(
+        checksForEvent().map((check) => [check, check.state.status])
+      );
       const before = queryClient.getQueryState(listKey);
-      await queryClient.refetchQueries({ queryKey: listKey, exact: true });
+      const refresh = queryClient.refetchQueries({
+        queryKey: listKey,
+        exact: true,
+      });
+      // refetchQueries acompanha a leitura substituta. Só a promessa original
+      // revela que a resposta pode já incluir a correção de outro Admin.
+      let replaced = false;
+      const cache = queryClient.getQueryCache();
+      const query = cache.find({ queryKey: listKey });
+      const request = query?.promise;
+      void request?.catch((error: unknown) => {
+        replaced = error instanceof CancelledError && error.silent === true;
+      });
+      const unsubscribe = cache.subscribe((event) => {
+        if (
+          event.type === "updated" &&
+          event.query === query &&
+          event.action.type === "failed" &&
+          request &&
+          query.promise === request
+        ) {
+          // A tentativa que justificava reaplicar esses sucessos falhou.
+          pendingOnRetry.set(request, new WeakSet());
+        }
+      });
+      await refresh.finally(unsubscribe);
+      const retried = request && pendingOnRetry.get(request);
       const after = queryClient.getQueryState(listKey);
-      const cancelled = queryClient
-        .getMutationCache()
-        .findAll({ mutationKey: checkKey })
-        .some((mutation) => mutation.state.submittedAt >= startedAt);
+      const current = checksForEvent();
+      // Um novo toque cancela a leitura com revert, sem erro. A identidade
+      // distingue um toque novo de outro iniciado no mesmo milissegundo.
       if (
-        !before ||
-        !after ||
-        after.errorUpdatedAt > before.errorUpdatedAt ||
-        !cancelled
+        before &&
+        after &&
+        after.errorUpdateCount === before.errorUpdateCount &&
+        current.some((check) => !initialStatus.has(check))
       ) {
-        break;
+        continue;
       }
+      checks = current.filter(
+        (check) =>
+          check.state.status === "pending" ||
+          (!replaced &&
+            check.state.status === "success" &&
+            (retried?.has(check) ?? initialStatus.get(check) === "pending"))
+      );
+      break;
     }
-    // findAll casa a chave por prefixo; a chave dos dois checks é a mesma
-    const pending = queryClient
-      .getMutationCache()
-      .findAll({ mutationKey: checkKey, status: "pending" });
-    if (pending.length === 0) return;
+    if (checks.length === 0) return;
     queryClient.setQueryData<TAttendanceList>(listKey, (list) => {
       if (!list) return list;
-      return pending.reduce((acc, mutation) => {
+      return checks.reduce((acc, mutation) => {
         const vars = mutation.state.variables as {
           target: TAttendanceTarget;
           didAttend?: boolean;

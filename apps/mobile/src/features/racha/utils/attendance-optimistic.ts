@@ -13,10 +13,12 @@ export function isTarget(
     : person.kind === "guest" && person.guestId === target.guestId;
 }
 
-function patchPerson(
+export function patchPerson(
   list: TAttendanceList,
   target: TAttendanceTarget,
-  patch: Partial<Pick<TAttendancePerson, "didAttend" | "isPaidEffective">>
+  patch: Partial<
+    Pick<TAttendancePerson, "didAttend" | "arrivedAt" | "isPaidEffective">
+  >
 ): TAttendanceList {
   return {
     ...list,
@@ -26,12 +28,18 @@ function patchPerson(
   };
 }
 
-// Só o campo tocado: contadores (presentPayerCount) e o resto vêm da recarga.
+// Desmarcar apaga a chegada. Ao reaplicar um Veio pendente, a recarga
+// já pode ter trazido a nova hora do banco.
 export const withAttended = (
   list: TAttendanceList,
   target: TAttendanceTarget,
   didAttend: boolean
-) => patchPerson(list, target, { didAttend });
+) =>
+  patchPerson(
+    list,
+    target,
+    didAttend ? { didAttend } : { didAttend, arrivedAt: null }
+  );
 
 export const withPaid = (
   list: TAttendanceList,

@@ -419,7 +419,7 @@ begin
     perform pg_temp.assert_that(not has_function_privilege('anon', v_fn, 'execute'), v_fn || ' negada a anon');
   end loop;
   foreach v_fn in array array[
-    'private.sort_teams(jsonb, uuid[], integer, boolean, uuid[], double precision)',
+    'private.sort_teams(jsonb, uuid[], integer, boolean, uuid[], double precision, boolean)',
     'private.event_sort_roster(uuid)', 'private.event_sort_proposal_json(uuid)',
     'private.event_sort_published_json(uuid)', 'private.sort_balance(integer, integer, integer)'] loop
     perform pg_temp.assert_that(not has_function_privilege('authenticated', v_fn, 'execute')
@@ -1092,7 +1092,7 @@ begin
   perform public.set_attendance_attended(v_event, v_l[1], null, false);
   perform pg_temp.assert_that(public.get_event_sort_proposal(v_event) ->> 'state' = 'stale', 'desmarcar quem estava na proposta invalida');
   perform public.set_attendance_attended(v_event, v_l[1], null, true);
-  perform pg_temp.assert_that(public.get_event_sort_proposal(v_event) ->> 'state' = 'ready', 'remarcar restaura');
+  perform pg_temp.assert_that(public.get_event_sort_proposal(v_event) ->> 'state' = 'stale', 'remarcar muda a chegada e mantém a proposta desatualizada');
 
   -- Avulso sem "veio" fica fora mesmo no elenco com Goleiro que veio
   perform public.set_attendance_attended(v_event, v_g[1], null, true);

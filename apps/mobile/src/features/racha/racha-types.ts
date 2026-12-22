@@ -251,6 +251,7 @@ export type TAttendancePerson = {
   status: TAttendanceStatus | null;
   queuePosition: number | null;
   didAttend: boolean;
+  arrivedAt: string | null;
   isPaidEffective: boolean;
   // goleiro com "Goleiro paga" desligada: o banco decide, a linha só esconde o pagou
   isPaymentExempt: boolean;
