@@ -16,7 +16,7 @@ export const EventForm = ({ editor }: { editor: TEventEditor }) => {
     isSaving,
     isDatePickerOpen,
     today,
-    isDirty,
+    isPristineEdit,
     canSave,
     failureMessage,
     pixField,
@@ -163,7 +163,7 @@ export const EventForm = ({ editor }: { editor: TEventEditor }) => {
           title="Salvar"
           accessibilityLabel={isSaving ? "Salvando" : "Salvar"}
           accessibilityHint={
-            isDirty ? undefined : "Altere algum campo para salvar"
+            isPristineEdit ? "Altere algum campo para salvar" : undefined
           }
           isLoading={isSaving}
           isDisabled={!canSave}

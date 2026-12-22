@@ -1,8 +1,9 @@
 import { dateMaskToISO, isRealDate } from "@meu-racha/domain";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
-import { Button, FieldWrapper, Icon, Text } from "@/ui/components";
+import { FieldWrapper, Icon, Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
+import { localPickerDate, pickerDateToMask } from "./event-date";
 
 type TEventDateFieldProps = {
   value: string;
@@ -15,29 +16,6 @@ type TEventDateFieldProps = {
   onChange: (value: string) => void;
 };
 
-// O formulário guarda um dia civil, sem fuso; o picker precisa de um instante.
-function localNoon(iso: string): Date {
-  const [year = 2000, month = 1, day = 1] = iso.split("-").map(Number);
-  return new Date(year, month - 1, day, 12);
-}
-
-function pickerValue(iso: string): Date {
-  if (Platform.OS !== "android") return localNoon(iso);
-  // O DatePickerState do Material 3 usa o dia em UTC, não o fuso do aparelho.
-  const [year = 2000, month = 1, day = 1] = iso.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day));
-}
-
-function maskFromSelectedDate(date: Date): string {
-  // O Material 3 devolve meia-noite UTC; o SwiftUI devolve a data no fuso local.
-  const day = Platform.OS === "android" ? date.getUTCDate() : date.getDate();
-  const month =
-    Platform.OS === "android" ? date.getUTCMonth() + 1 : date.getMonth() + 1;
-  const year =
-    Platform.OS === "android" ? date.getUTCFullYear() : date.getFullYear();
-  return `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
-}
-
 export const EventDateField = ({
   value,
   minimum,
@@ -49,12 +27,12 @@ export const EventDateField = ({
   onChange,
 }: TEventDateFieldProps) => {
   const iso = dateMaskToISO(value);
-  const pickerDate = pickerValue(iso && isRealDate(iso) ? iso : minimum);
+  const pickerDate = localPickerDate(iso && isRealDate(iso) ? iso : minimum);
 
   return (
     <FieldWrapper label="Data" error={error}>
       <Pressable
-        onPress={onOpen}
+        onPress={isOpen ? onClose : onOpen}
         disabled={isDisabled}
         accessibilityRole="button"
         accessibilityLabel={
@@ -81,7 +59,7 @@ export const EventDateField = ({
             presentation={Platform.OS === "android" ? "dialog" : "inline"}
             display={Platform.OS === "ios" ? "inline" : "default"}
             value={pickerDate}
-            minimumDate={localNoon(minimum)}
+            minimumDate={localPickerDate(minimum)}
             accentColor={
               Platform.OS === "ios" ? theme.colors.action : undefined
             }
@@ -90,21 +68,11 @@ export const EventDateField = ({
             positiveButton={{ label: "Confirmar" }}
             negativeButton={{ label: "Cancelar" }}
             onValueChange={(_event, date) => {
-              onChange(maskFromSelectedDate(date));
+              onChange(pickerDateToMask(date));
               onClose();
             }}
             onDismiss={onClose}
           />
-          {Platform.OS === "ios" && !value ? (
-            <Button
-              title="Usar hoje"
-              preset="text"
-              onPress={() => {
-                onChange(maskFromSelectedDate(localNoon(minimum)));
-                onClose();
-              }}
-            />
-          ) : null}
         </View>
       ) : null}
     </FieldWrapper>

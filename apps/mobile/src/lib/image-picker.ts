@@ -1,3 +1,4 @@
+import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { RECEIPT_QUALITY, receiptResizeTarget } from "./receipt-resize";
@@ -49,30 +50,55 @@ export async function pickAvatar(): Promise<TPickedImage | null> {
   };
 }
 
-/** Galeria → JPEG com o lado maior em 1600 px, sem recorte. null quando a pessoa cancela. */
-export async function pickReceipt(): Promise<TPickedImage | null> {
+export type TReceiptSource = "gallery" | "files";
+
+async function pickReceiptFromGallery() {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     allowsEditing: false,
     quality: 1,
   });
+  return result.canceled ? null : (result.assets[0] ?? null);
+}
 
-  if (result.canceled) return null;
-  const asset = result.assets[0];
+async function pickReceiptFromFiles() {
+  const result = await DocumentPicker.getDocumentAsync({
+    type: "image/*",
+    multiple: false,
+    copyToCacheDirectory: true,
+  });
+  return result.canceled ? null : (result.assets[0] ?? null);
+}
+
+/** Prepara o JPEG aceito pelo bucket. null quando a pessoa cancela. */
+export async function pickReceipt(
+  source: TReceiptSource
+): Promise<TPickedImage | null> {
+  const asset =
+    source === "gallery"
+      ? await pickReceiptFromGallery()
+      : await pickReceiptFromFiles();
   if (!asset) return null;
 
-  // sempre regrava em JPEG: a galeria pode devolver HEIC ou PNG e o bucket só aceita JPEG
-  const target = receiptResizeTarget(asset.width, asset.height);
   const context = ImageManipulator.manipulate(asset.uri);
-  const rendered = await (
-    target ? context.resize(target) : context
-  ).renderAsync();
+  // Arquivos devolve a URI, mas não as dimensões. O próprio manipulador decodifica a imagem.
+  let decoded;
+  let original: { width: number; height: number };
+  if ("width" in asset) {
+    original = asset;
+  } else {
+    decoded = await context.renderAsync();
+    original = decoded;
+  }
+  const target = receiptResizeTarget(original.width, original.height);
+  const rendered = target
+    ? await context.resize(target).renderAsync()
+    : (decoded ?? (await context.renderAsync()));
 
   const saved = await rendered.saveAsync({
     format: SaveFormat.JPEG,
     compress: RECEIPT_QUALITY,
   });
-
   return {
     uri: saved.uri,
     mimeType: "image/jpeg",

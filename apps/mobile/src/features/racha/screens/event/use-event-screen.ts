@@ -29,6 +29,7 @@ import { useSetEventPixKey } from "../../hooks/use-set-event-pix-key";
 import { useUpdateEvent } from "../../hooks/use-update-event";
 import { rachaApi } from "../../racha-api";
 import { TEventInput, TOpenEvent, TRacha } from "../../racha-types";
+import { initialEventDate } from "./event-date";
 import { brasiliaNow } from "../../utils/brasilia-now";
 import { isNoAccessError } from "../../utils/no-access";
 import {
@@ -82,7 +83,7 @@ const messageFor = (
 ) => issues.find((issue) => issue.path[0] === key)?.message;
 
 const formFromRacha = (racha: TRacha): TEventForm => ({
-  startsOn: "",
+  startsOn: initialEventDate(),
   kickoffHour: racha.kickoffHour,
   kickoffMinute: racha.kickoffMinute,
   place: racha.place,
@@ -284,6 +285,8 @@ export function useEventForm(editor: TEventEditor) {
     (pixInput.key !== savedPixKey || (hasKey && holder.trim() !== savedHolder));
   const isDirty =
     !isSameEvent(values, initial) || isPixChanged || hasCreatedEvent;
+
+  const isPristineEdit = editor.mode === "edit" && !isDirty;
 
   const failureMessage =
     failedValues !== null &&
@@ -531,8 +534,8 @@ export function useEventForm(editor: TEventEditor) {
     isSaving,
     isDatePickerOpen,
     today: nowCivil.slice(0, 10),
-    isDirty,
-    canSave: parsed.success && isDirty && !pixError && !holderError,
+    isPristineEdit,
+    canSave: parsed.success && !isPristineEdit && !pixError && !holderError,
     failureMessage,
     setStartsOn: (startsOn: string) =>
       setValues((current) => ({ ...current, startsOn })),

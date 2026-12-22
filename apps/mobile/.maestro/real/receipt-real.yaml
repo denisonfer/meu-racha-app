@@ -21,6 +21,7 @@ name: Comprovante com leitura real pela IA
     visible: "Já fez o PIX?"
     timeout: 15000
 - tapOn: "Enviar comprovante"
+- tapOn: "Escolher da galeria"
 - extendedWaitUntil:
     visible: "Foto, [^,]+, [0-9:]+"
     timeout: 15000

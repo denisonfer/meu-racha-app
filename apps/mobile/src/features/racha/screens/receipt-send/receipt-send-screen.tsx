@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { Button, Screen, ScreenFooter } from "@/ui/components";
+import { Button, Screen, ScreenFooter, Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
 import {
   RECEIPT_BACK,
@@ -24,7 +24,12 @@ export const ReceiptSendScreen = () => {
     amountText,
     context,
     send,
+    isChoosing,
+    isPicking,
+    pickError,
+    choose,
     changeImage,
+    cancelChangeImage,
     goBack,
     backToAttendance,
   } = useReceiptSendScreen();
@@ -57,7 +62,34 @@ export const ReceiptSendScreen = () => {
         ) : null}
       </View>
 
-      {phase === "picking" ? null : (
+      {isChoosing ? (
+        <ScreenFooter>
+          {pickError ? (
+            <Text preset="small" color="errorText" accessibilityRole="alert">
+              {pickError}
+            </Text>
+          ) : null}
+          <Button
+            title="Escolher da galeria"
+            onPress={() => choose("gallery")}
+            isDisabled={isPicking}
+          />
+          <Button
+            title="Escolher dos arquivos"
+            preset="outline"
+            onPress={() => choose("files")}
+            isDisabled={isPicking}
+          />
+          {imageUri ? (
+            <Button
+              title="Cancelar"
+              preset="text"
+              onPress={cancelChangeImage}
+              isDisabled={isPicking}
+            />
+          ) : null}
+        </ScreenFooter>
+      ) : (
         <ScreenFooter>
           {phase === "preview" || phase === "failed" ? (
             <>

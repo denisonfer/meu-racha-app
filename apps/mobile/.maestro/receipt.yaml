@@ -21,7 +21,8 @@ name: Enviar comprovante
     visible: "Já fez o PIX?"
     timeout: 15000
 - tapOn: "Enviar comprovante"
-# a galeria abre ao entrar na tela; o print do addMedia é o único (ou o mais novo)
+# a galeria abre pelo botão; o print do addMedia é o único (ou o mais novo)
+- tapOn: "Escolher da galeria"
 - extendedWaitUntil:
     visible: "Foto, [^,]+, [0-9:]+"
     timeout: 15000

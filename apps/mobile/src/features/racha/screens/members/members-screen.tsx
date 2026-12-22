@@ -1,15 +1,23 @@
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useCallback } from "react";
+import { ActivityIndicator, SectionList, StyleSheet, View } from "react-native";
 import { Button, EmptyState, Screen, Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
 import { MemberRow } from "../../components/member-row";
 import { useMembersScreen } from "./use-members-screen";
+
+type TMembersSection = ReturnType<typeof useMembersScreen>["sections"][number];
+type TMemberItem = TMembersSection["data"][number];
+
+const memberKey = (item: TMemberItem) => item.profileId;
+const renderSeparator = () => <View style={styles.separator} />;
 
 export const MembersScreen = () => {
   const {
     count,
     memberWord,
     showGroupTitles,
-    groups,
+    sections,
+    openMember,
     hiddenNote,
     isOnlyOwner,
     isLoading,
@@ -19,8 +27,24 @@ export const MembersScreen = () => {
     shareInvite,
   } = useMembersScreen();
 
+  const renderItem = useCallback(
+    ({ item }: { item: TMemberItem }) => (
+      <MemberRow {...item} onPress={openMember} />
+    ),
+    [openMember]
+  );
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: TMembersSection }) =>
+      showGroupTitles ? (
+        <Text preset="small" color="muted" style={styles.groupTitle}>
+          {section.label} · {section.data.length}
+        </Text>
+      ) : null,
+    [showGroupTitles]
+  );
+
   return (
-    <Screen title="Membros" canGoBack isScrollable>
+    <Screen title="Membros" canGoBack>
       {isLoading ? (
         <ActivityIndicator
           color={theme.colors.foreground}
@@ -35,59 +59,56 @@ export const MembersScreen = () => {
           isLoading={isRetrying}
         />
       ) : (
-        <View style={styles.content}>
-          <View style={styles.countRow}>
-            <Text style={styles.count}>{count}</Text>
-            <Text preset="body" color="muted" style={styles.countWord}>
-              {memberWord}
-            </Text>
-          </View>
-
-          <View>
-            {groups.map((group) => (
-              <View key={group.key} style={styles.group}>
-                {showGroupTitles ? (
-                  <Text preset="small" color="muted" style={styles.groupTitle}>
-                    {group.label} · {group.members.length}
-                  </Text>
-                ) : null}
-                {group.members.map((member) => (
-                  <MemberRow key={member.profileId} {...member} />
-                ))}
-              </View>
-            ))}
-          </View>
-
-          {hiddenNote ? (
-            <Text preset="small" color="muted" style={styles.hiddenNote}>
-              {hiddenNote}
-            </Text>
-          ) : null}
-
-          {isOnlyOwner ? (
-            <View style={styles.aloneCard}>
-              <View style={styles.aloneTexts}>
-                <Text preset="h3">Só você por enquanto</Text>
-                <Text preset="small" color="muted">
-                  Mande o convite. Quem pedir para entrar aparece em Pedidos.
-                </Text>
-              </View>
-              <Button title="Compartilhar convite" onPress={shareInvite} />
+        <SectionList
+          sections={sections}
+          keyExtractor={memberKey}
+          renderItem={renderItem}
+          renderSectionHeader={renderSectionHeader}
+          ItemSeparatorComponent={renderSeparator}
+          stickySectionHeadersEnabled={false}
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={
+            <View style={styles.countRow}>
+              <Text style={styles.count}>{count}</Text>
+              <Text preset="body" color="muted" style={styles.countWord}>
+                {memberWord}
+              </Text>
             </View>
-          ) : null}
-        </View>
+          }
+          ListFooterComponent={
+            <>
+              {hiddenNote ? (
+                <Text preset="small" color="muted" style={styles.hiddenNote}>
+                  {hiddenNote}
+                </Text>
+              ) : null}
+
+              {isOnlyOwner ? (
+                <View style={styles.aloneCard}>
+                  <View style={styles.aloneTexts}>
+                    <Text preset="h3">Só você por enquanto</Text>
+                    <Text preset="small" color="muted">
+                      Mande o convite. Quem pedir para entrar aparece em
+                      Pedidos.
+                    </Text>
+                  </View>
+                  <Button title="Compartilhar convite" onPress={shareInvite} />
+                </View>
+              ) : null}
+            </>
+          }
+        />
       )}
     </Screen>
   );
 };
 
 const styles = StyleSheet.create({
-  content: { gap: 4 },
   countRow: {
     flexDirection: "row",
     alignItems: "baseline",
     gap: 6,
-    paddingBottom: 8,
+    paddingBottom: 12,
   },
   count: {
     ...theme.text.stat,
@@ -96,7 +117,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   countWord: { fontFamily: "Manrope-Bold" },
-  group: { gap: 2 },
+  separator: { height: 2 },
   groupTitle: {
     paddingTop: 16,
     paddingBottom: 6,

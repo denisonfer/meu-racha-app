@@ -1,7 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/features/auth";
-import { pickReceipt, type TPickedImage } from "@/lib/image-picker";
+import {
+  pickReceipt,
+  type TPickedImage,
+  type TReceiptSource,
+} from "@/lib/image-picker";
 import { useOpenEvents } from "../../hooks/use-open-events";
 import { usePayment } from "../../hooks/use-payment";
 import { useRacha } from "../../hooks/use-racha";
@@ -45,6 +49,10 @@ export function useReceiptSendScreen() {
   );
 
   const [phase, setPhase] = useState<TReceiptSendPhase>("picking");
+  const [isChoosing, setIsChoosing] = useState(true);
+  const [isPicking, setIsPicking] = useState(false);
+  const [pickError, setPickError] = useState("");
+  const picking = useRef(false);
   const [image, setImage] = useState<TPickedImage | null>(null);
   // print já no bucket: o "Tentar de novo" repete só o start_receipt
   const [objectPath, setObjectPath] = useState<string | null>(null);
@@ -79,26 +87,30 @@ export function useReceiptSendScreen() {
     return () => clearInterval(timer);
   }, [phase, startedAt]);
 
-  const choose = async (isFirst: boolean) => {
-    const picked = await pickReceipt();
-    if (!picked) {
-      // sem print não há o que mostrar: volta para o Pagar
-      if (isFirst) router.back();
-      return;
+  const choose = async (source: TReceiptSource) => {
+    if (picking.current) return;
+    picking.current = true;
+    setIsPicking(true);
+    setPickError("");
+    try {
+      const picked = await pickReceipt(source);
+      if (!picked) {
+        if (!image) router.back();
+        else setIsChoosing(false);
+        return;
+      }
+      setImage(picked);
+      setObjectPath(null);
+      setReceiptId(null);
+      setPhase("preview");
+      setIsChoosing(false);
+    } catch {
+      setPickError("Não deu pra abrir a imagem. Escolha outra.");
+    } finally {
+      picking.current = false;
+      setIsPicking(false);
     }
-    setImage(picked);
-    setObjectPath(null);
-    setReceiptId(null);
-    setPhase("preview");
   };
-
-  // a galeria abre ao entrar; o ref segura a segunda execução do StrictMode
-  const didPick = useRef(false);
-  useEffect(() => {
-    if (didPick.current) return;
-    didPick.current = true;
-    void choose(true);
-  }, []);
 
   const send = async () => {
     const profileId = session?.userId;
@@ -134,7 +146,15 @@ export function useReceiptSendScreen() {
         ? `${racha.name} · ${event.startsOn.slice(8, 10)}/${event.startsOn.slice(5, 7)}`
         : (racha?.name ?? ""),
     send: () => void send(),
-    changeImage: () => void choose(false),
+    isChoosing,
+    isPicking,
+    pickError,
+    choose: (source: TReceiptSource) => void choose(source),
+    changeImage: () => {
+      setPickError("");
+      setIsChoosing(true);
+    },
+    cancelChangeImage: () => setIsChoosing(false),
     goBack: () => router.back(),
     backToAttendance: () =>
       router.dismissTo(`/racha/${id}/event/${eventId}/attendance`),

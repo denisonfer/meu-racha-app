@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Icon, PlayerCardMini, Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
@@ -5,6 +6,7 @@ import { TMemberRole } from "../racha-types";
 import { RoleChip } from "./role-chip";
 
 type TMemberRowProps = {
+  profileId: string;
   name: string;
   initials: string;
   photoUrl: string | null;
@@ -16,10 +18,11 @@ type TMemberRowProps = {
   stars: number | null;
   isSuperStar: boolean;
   accessibilityLabel: string;
-  onPress?: () => void;
+  onPress: (profileId: string) => void;
 };
 
-export const MemberRow = ({
+export const MemberRow = memo(function MemberRow({
+  profileId,
   name,
   initials,
   photoUrl,
@@ -32,7 +35,7 @@ export const MemberRow = ({
   isSuperStar,
   accessibilityLabel,
   onPress,
-}: TMemberRowProps) => {
+}: TMemberRowProps) {
   const content = (
     <>
       <PlayerCardMini
@@ -75,30 +78,19 @@ export const MemberRow = ({
     </>
   );
 
-  if (!onPress)
-    return (
-      <View
-        accessible
-        accessibilityLabel={accessibilityLabel}
-        style={styles.row}
-      >
-        {content}
-      </View>
-    );
-
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint="Abre Editar membro"
-      onPress={onPress}
+      onPress={() => onPress(profileId)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       {content}
       <Icon name="chevron-right" size={20} color="muted" />
     </Pressable>
   );
-};
+});
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
