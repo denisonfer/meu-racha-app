@@ -39,3 +39,24 @@ export const pickNextKeeper = (
   ),
   [teamId]: personId,
 });
+
+/**
+ * O que o Iniciar manda. A escolha à mão só vale enquanto a pessoa segue na fila
+ * do gol: quem foi embora o banco recusa (`invalid_goalkeeper`).
+ */
+export const startKeeperIds = (
+  next: { home: TNextSide; away: TNextSide },
+  queue: { person: TMatchPerson }[],
+  picks: TPicks
+) => {
+  const valid = (teamId: string) => {
+    const pickedId = picks[teamId];
+    return queue.some(({ person }) => person.personId === pickedId)
+      ? pickedId!
+      : null;
+  };
+  return {
+    homeGoalkeeperId: valid(next.home.teamId),
+    awayGoalkeeperId: valid(next.away.teamId),
+  };
+};

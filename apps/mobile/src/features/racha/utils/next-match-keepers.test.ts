@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { TMatchPerson } from "@meu-racha/domain";
-import { nextMatchKeepers, pickNextKeeper } from "./next-match-keepers";
+import {
+  nextMatchKeepers,
+  pickNextKeeper,
+  startKeeperIds,
+} from "./next-match-keepers";
 
 const g = (name: string): TMatchPerson => ({
   kind: "member",
@@ -82,5 +86,39 @@ describe("pickNextKeeper", () => {
     const back = pickNextKeeper(swapped, "t2", "G2");
     expect(back).toEqual({ t2: "G2" });
     expect(shown(match, queue, back)).toEqual(["G1", "G2"]);
+  });
+});
+
+describe("startKeeperIds", () => {
+  const match = next("G1", "G2");
+  const queue = ["G1", "G3", "G4"].map((name) => ({ person: g(name) }));
+  const sent = (picks: Record<string, string>) =>
+    startKeeperIds(match, queue, picks);
+
+  test("escolha que ainda está na fila vai no Iniciar", () => {
+    expect(sent({ t1: "G3", t2: "G4" })).toEqual({
+      homeGoalkeeperId: "G3",
+      awayGoalkeeperId: "G4",
+    });
+  });
+  test("escolhido que foi embora não vai: fica o previsto", () => {
+    expect(sent({ t1: "G2" })).toEqual({
+      homeGoalkeeperId: null,
+      awayGoalkeeperId: null,
+    });
+  });
+  test("com os dois lados, só cai a escolha de quem saiu", () => {
+    expect(sent({ t1: "G2", t2: "G3" })).toEqual({
+      homeGoalkeeperId: null,
+      awayGoalkeeperId: "G3",
+    });
+    expect(sent({ t1: "G3", t2: "G9" })).toEqual({
+      homeGoalkeeperId: "G3",
+      awayGoalkeeperId: null,
+    });
+    expect(sent({ t1: "G9", t2: "G2" })).toEqual({
+      homeGoalkeeperId: null,
+      awayGoalkeeperId: null,
+    });
   });
 });

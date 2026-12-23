@@ -42,7 +42,10 @@ import {
   matchTeamNowWith,
   sortTeamTitle,
 } from "../../utils/racha-messages";
-import { nextMatchKeepers } from "../../utils/next-match-keepers";
+import {
+  nextMatchKeepers,
+  startKeeperIds,
+} from "../../utils/next-match-keepers";
 import {
   cardEventCopy,
   formatClock,
@@ -650,13 +653,13 @@ export function useMatchScreen() {
             isStartBusy: busy === "start",
             onStart: () =>
               void run("start", async () => {
-                const next = pendingQuery.data ?? {};
-                await actions.startEventMatch({
-                  homeGoalkeeperId:
-                    next[portrait.nextMatch!.home.teamId] ?? null,
-                  awayGoalkeeperId:
-                    next[portrait.nextMatch!.away.teamId] ?? null,
-                });
+                await actions.startEventMatch(
+                  startKeeperIds(
+                    portrait.nextMatch!,
+                    portrait.goalkeeperQueue,
+                    pendingQuery.data ?? {}
+                  )
+                );
                 queryClient.setQueryData(pendingKeepersKey(id, eventId), {});
               }),
           }
