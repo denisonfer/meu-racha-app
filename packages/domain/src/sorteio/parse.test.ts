@@ -5,11 +5,13 @@ import {
   SORT_PAYLOAD_INVALID,
 } from "./parse";
 import {
+  LAST_SWAP,
   PROPOSAL_NONE,
   PROPOSAL_NOT_ATTENDED,
   PROPOSAL_READY,
   PROPOSAL_STALE,
   PUBLISHED,
+  SWAPPED_FROM_1,
 } from "./parse.fixtures";
 
 const photo = (path: string | null) => (path ? `https://x/${path}` : null);
@@ -77,6 +79,28 @@ describe("parseSortProposal", () => {
     expect(proposal.superWarning).toEqual([
       { teamNumber: 1, playerIds: ["a", "b", "c"] },
     ]);
+  });
+
+  test("trocas do rascunho: contagem em ready e stale, e o Time do Sorteio", () => {
+    const ready = parseSortProposal(
+      { ...PROPOSAL_READY, swap_count: 1, swapped: [SWAPPED_FROM_1] },
+      photo
+    );
+    if (ready.state !== "ready") throw new Error("esperava ready");
+    expect(ready.swapCount).toBe(1);
+    expect(ready.swapped).toEqual([
+      expect.objectContaining({ displayName: "Jogador C", fromTeamNumber: 1 }),
+    ]);
+    expect(
+      parseSortProposal({ ...PROPOSAL_STALE, swap_count: 2 }, photo).swapCount
+    ).toBe(2);
+  });
+
+  // Produção ainda não tem as migrations da troca
+  test("banco sem os campos da troca: nenhuma troca", () => {
+    expect(parseSortProposal(PROPOSAL_NONE, photo).swapCount).toBe(0);
+    const ready = parseSortProposal(PROPOSAL_READY, photo);
+    expect(ready).toMatchObject({ swapCount: 0, swapped: [] });
   });
 
   test("resolve a foto pelo resolvedor recebido", () => {
@@ -204,6 +228,42 @@ describe("parsePublishedSort", () => {
     expect(sort.lastBolinhas?.moved).toEqual([
       expect.objectContaining({ displayName: "Jogador D", fromTeamNumber: 5 }),
     ]);
+  });
+
+  test("published mapeia a última troca, com origem e destino", () => {
+    const sort = parsePublishedSort(
+      { ...PUBLISHED, swap_count: 2, last_swap: LAST_SWAP },
+      photo
+    );
+    expect(sort).toMatchObject({
+      swapCount: 2,
+      lastSwap: {
+        createdAt: "2026-12-22T20:00:00.000001+00:00",
+        moved: [
+          { displayName: "Jogador D", fromTeamNumber: 1, toTeamNumber: 2 },
+          { displayName: "Avulso Z", fromTeamNumber: 2, toTeamNumber: 1 },
+        ],
+      },
+    });
+  });
+
+  test("published sem os campos da troca: nenhuma troca", () => {
+    expect(parsePublishedSort(PUBLISHED, photo)).toMatchObject({
+      swapCount: 0,
+      lastSwap: null,
+    });
+  });
+
+  test("rejeita last_swap sem as duas pessoas", () => {
+    expect(() =>
+      parsePublishedSort(
+        {
+          ...PUBLISHED,
+          last_swap: { ...LAST_SWAP, moved: LAST_SWAP.moved.slice(1) },
+        },
+        photo
+      )
+    ).toThrow(SORT_PAYLOAD_INVALID);
   });
 
   test("rejeita published sem bolinhas_availability", () => {

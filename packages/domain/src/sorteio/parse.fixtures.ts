@@ -387,3 +387,40 @@ export const PUBLISHED = {
     },
   ],
 };
+
+// contrato de event_sort_proposal_json e event_sort_published_json (supabase/tests/event_sort_swap.sql)
+export const SWAPPED_FROM_1 = {
+  kind: "member",
+  person_id: "1ccd024a-0826-4643-a985-42d6cb7cfdb5",
+  profile_id: "1ccd024a-0826-4643-a985-42d6cb7cfdb5",
+  guest_id: null,
+  display_name: "Jogador C",
+  avatar_path: null,
+  from_team_number: 1,
+};
+
+export const LAST_SWAP = {
+  created_at: "2026-12-22T20:00:00.000001+00:00",
+  moved: [
+    {
+      kind: "member",
+      person_id: "1a989607-5dc4-47ee-8250-82567406d86c",
+      profile_id: "1a989607-5dc4-47ee-8250-82567406d86c",
+      guest_id: null,
+      display_name: "Jogador D",
+      avatar_path: null,
+      from_team_number: 1,
+      to_team_number: 2,
+    },
+    {
+      kind: "guest",
+      person_id: "6c459142-f8e5-4d21-8204-266ca0231e12",
+      profile_id: null,
+      guest_id: "6c459142-f8e5-4d21-8204-266ca0231e12",
+      display_name: "Avulso Z",
+      avatar_path: null,
+      from_team_number: 2,
+      to_team_number: 1,
+    },
+  ],
+};

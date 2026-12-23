@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Ban,
   Calendar,
   Check,
@@ -78,6 +79,7 @@ export const iconMap = {
   "external-link": ExternalLink,
   expand: Maximize2,
   charge: HandCoins,
+  swap: ArrowLeftRight,
 } as const;
 
 export type TIconName = keyof typeof iconMap;

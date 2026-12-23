@@ -9,7 +9,10 @@ import { useEffect, useState } from "react";
 import { useSession } from "@/features/auth";
 import { useToast } from "@/ui/components";
 import type { TSortPersonListRow } from "../../components/sort-person-list";
-import type { TSortPublishedSection } from "../../components/sort-published-view";
+import type {
+  TChangeNote,
+  TSortPublishedSection,
+} from "../../components/sort-published-view";
 import type { TSortRowAction } from "../../components/sort-team-card";
 import { useEventAttendance } from "../../hooks/use-event-attendance";
 import { useEventMatch } from "../../hooks/use-event-match";
@@ -32,19 +35,21 @@ import {
   BOLINHAS_NO_GIVER_UNAVAILABLE,
   BOLINHAS_UNAVAILABLE,
   bolinhasAgo,
+  bolinhasCameFrom,
   bolinhasNoteAllMoveTitle,
   bolinhasNoteCaption,
   bolinhasNoteTitle,
+  conductionLostText,
   POSITION_DETAIL_BLOCKED,
   POSITION_DETAIL_COMPLETE,
   POSITION_DETAIL_PENDING_GROUP,
   POSITION_DETAIL_SORT_TEXT,
   positionDetailCompleteLabel,
   positionDetailPendingTitle,
-  SORT_BALANCE_CONFIRMED,
   SORT_MARK_ATTENDED_HINT,
   SORT_WAITING_NOT_ATTENDED,
   sortAttendanceSummary,
+  sortBalanceConfirmed,
   SORT_BALANCE_PROPOSAL,
   SORT_GOALKEEPER_QUEUE,
   SORT_INCLUDE,
@@ -67,19 +72,34 @@ import {
   sortReturnLabel,
   sortScoreLabel,
   sortSuperWarningText,
-  sortTeamTitle,
   sortWaitingTitle,
+  SWAP_MATCH_OPEN,
+  swapCameFrom,
+  swapCountLabel,
+  swapNoteTitle,
 } from "../../utils/racha-messages";
+import { createActionLock } from "../../utils/action-lock";
 import { eventKicker } from "../../utils/racha-labels";
 import {
   joinNames,
-  sortGoalkeeperEntries,
   sortPendingPeople,
   sortPersonId,
   superWarningNames,
 } from "../../utils/sort-view";
+import {
+  latestChange,
+  swapCandidates,
+  tapSwap,
+  type TLatestChange,
+  type TSwapPick,
+} from "../../utils/swap-view";
 import { highlightMoved } from "../bolinhas/bolinhas-highlight";
-import { buildTeamCards, type TSortLeaveActionFor } from "./build-sort-views";
+import {
+  buildGoalkeeperRows,
+  buildTeamCards,
+  withSwapSelection,
+  type TSortLeaveActionFor,
+} from "./build-sort-views";
 
 // outro aparelho pode confirmar, mudar a lista ou conduzir: sem push, a tela relê
 const REFRESH_MS = 15_000;
@@ -131,9 +151,13 @@ export function useSortScreen() {
   const [pending, setPending] = useState<TPending>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [failureMessage, setFailureMessage] = useState<string | null>(null);
-  const [selectedGoalkeeper, setSelectedGoalkeeper] = useState<string | null>(
-    null
-  );
+  // a escolha vale para a versão em que foi feita: rascunho novo, escolha vazia
+  const [swapSelection, setSwapSelection] = useState<{
+    version: number;
+    picks: TSwapPick[];
+  } | null>(null);
+  // dois toques podem cair antes de o `pending` chegar à tela
+  const [swapLock] = useState(createActionLock);
 
   const { refetch: refetchSort } = sortQuery;
   const { refetch: refetchProposal } = proposalQuery;
@@ -218,41 +242,58 @@ export function useSortScreen() {
       if (code === "roster_changed" || code === "proposal_outdated") return;
       // a Presença daqui pode estar velha: relê para o aviso mostrar os mesmos nomes
       if (code === "position_detail_pending") void attendanceQuery.refetch();
+      if (code === "not_conductor") {
+        const events = await eventsQuery.refetch();
+        const now = events.data?.find((item) => item.id === eventId);
+        showToast(conductionLostText(now?.conductorName ?? null), "danger");
+        return;
+      }
       setFailureMessage(sortFailureMessage(error));
     }
   };
 
   const sort = async () => {
     if (pending) return;
+    // re-sortear apaga as trocas, também com o rascunho desatualizado
+    if (proposal && proposal.swapCount > 0) {
+      setFailureMessage(null);
+      router.push(`/racha/${id}/event/${eventId}/sort-rerun`);
+      return;
+    }
     setPending("sort");
-    setSelectedGoalkeeper(null);
     await guard(() => draft.prepareEventSort());
     setPending(null);
   };
 
   const readyProposal = proposal?.state === "ready" ? proposal : null;
 
-  const selectGoalkeeper = async (goalkeeperId: string) => {
+  const selectedPicks =
+    readyProposal && swapSelection?.version === readyProposal.version
+      ? swapSelection.picks
+      : [];
+
+  const tapPerson = async (tapped: TSwapPick) => {
     if (!readyProposal || pending) return;
-    if (selectedGoalkeeper === null) {
-      setSelectedGoalkeeper(goalkeeperId);
+    const { version } = readyProposal;
+    const [a, b] = tapSwap(selectedPicks, tapped);
+    if (!a || !b) {
+      setSwapSelection({ version, picks: a ? [a] : [] });
       return;
     }
-    if (selectedGoalkeeper === goalkeeperId) {
-      setSelectedGoalkeeper(null);
-      return;
-    }
-    const first = selectedGoalkeeper;
-    setSelectedGoalkeeper(null);
+    if (!swapLock.acquire()) return;
+    setSwapSelection(null);
     setPending("swap");
     await guard(() =>
-      draft.swapEventSortGoalkeepers({
-        version: readyProposal.version,
-        goalkeeperA: first,
-        goalkeeperB: goalkeeperId,
-      })
+      a.role === "goalkeeper"
+        ? draft.swapEventSortGoalkeepers({
+            version,
+            goalkeeperA: a.id,
+            goalkeeperB: b.id,
+          })
+        : draft.swapEventSortPlayers({ version, personA: a.id, personB: b.id })
     );
     setPending(null);
+    swapLock.release();
   };
 
   const runOperation = async (key: string, action: () => Promise<unknown>) => {
@@ -386,27 +427,15 @@ export function useSortScreen() {
 
   const buildProposal = () => {
     if (!readyProposal) return null;
-    const goalkeeperRows: TSortPersonListRow[] = sortGoalkeeperEntries(
-      readyProposal.teams,
-      readyProposal.goalkeeperQueue
-    ).map((entry) => {
-      const where =
-        entry.teamNumber !== null
-          ? sortTeamTitle(entry.teamNumber)
-          : sortGoalkeeperQueuePosition(entry.queueOrder ?? 0);
-      const isSelected = entry.id === selectedGoalkeeper;
-      return {
-        key: entry.id,
-        name: entry.person.displayName,
-        photoUrl: entry.person.photoUrl,
-        overall: cardOverall(cardsQuery.data, entry.person.profileId),
-        detail: where,
-        accessibilityLabel: `${entry.person.displayName}, ${where}`,
-        isSelected,
-        onPress: pending ? null : () => void selectGoalkeeper(entry.id),
-        actions: [],
-      };
-    });
+    const swap = {
+      candidates: swapCandidates(
+        readyProposal.teams,
+        readyProposal.goalkeeperQueue
+      ),
+      selected: selectedPicks,
+      isDisabled: pending !== null,
+      onTap: (pick: TSwapPick) => void tapPerson(pick),
+    };
     const warnings = superWarningNames(
       readyProposal.superWarning,
       readyProposal.teams
@@ -417,13 +446,29 @@ export function useSortScreen() {
       scoreCaption: SORT_BALANCE_PROPOSAL,
       scoreAccessibilityLabel: `${sortScoreLabel(readyProposal.balance.score, readyProposal.balance.label)}. ${SORT_BALANCE_PROPOSAL}`,
       superWarnings: warnings,
-      teams: buildTeamCards(
+      swapBadge:
+        readyProposal.swapCount > 0
+          ? swapCountLabel(readyProposal.swapCount)
+          : null,
+      teams: withSwapSelection(
+        highlightMoved(
+          buildTeamCards(
+            readyProposal.teams,
+            outfieldPerTeam,
+            noLeaveAction,
+            cardsQuery.data
+          ),
+          readyProposal.swapped,
+          swapCameFrom
+        ),
+        swap
+      ),
+      goalkeeperRows: buildGoalkeeperRows(
         readyProposal.teams,
-        outfieldPerTeam,
-        noLeaveAction,
+        readyProposal.goalkeeperQueue,
+        swap,
         cardsQuery.data
       ),
-      goalkeeperRows,
       failureMessage,
       isBusy: pending !== null,
       isRerunning: pending === "sort",
@@ -433,10 +478,38 @@ export function useSortScreen() {
     };
   };
 
+  const buildChangeNote = (latest: TLatestChange): TChangeNote => {
+    const ago = bolinhasAgo(
+      Math.max(
+        0,
+        Math.floor((nowMs - Date.parse(latest.change.createdAt)) / 60_000)
+      )
+    );
+    if (latest.kind === "swap") {
+      const [a, b] = latest.change.moved;
+      return { kind: "swap", title: swapNoteTitle(a, b), caption: ago };
+    }
+    const { allMove, moved, receiverTeamNumber, giverTeamNumber } =
+      latest.change;
+    return {
+      kind: "bolinhas",
+      title: allMove
+        ? bolinhasNoteAllMoveTitle(moved.length, receiverTeamNumber)
+        : bolinhasNoteTitle(
+            joinNames(moved.map((person) => person.displayName)),
+            receiverTeamNumber,
+            moved.length > 1
+          ),
+      caption: bolinhasNoteCaption(giverTeamNumber, ago),
+    };
+  };
+
   const buildPublished = () => {
     if (!published) return null;
     const { viewer } = published;
     const isBusy = busyKey !== null;
+    const balanceCaption = sortBalanceConfirmed(published.swapCount);
+    const latest = latestChange(published.lastSwap, published.lastBolinhas);
     const destination = matchArrivalText(
       published.nextArrival.kind,
       published.nextArrival.teamNumber
@@ -539,8 +612,8 @@ export function useSortScreen() {
       place,
       scoreText: `${Math.round(published.balance.score)}%`,
       scoreLabel: published.balance.label,
-      scoreCaption: SORT_BALANCE_CONFIRMED,
-      scoreAccessibilityLabel: `${sortScoreLabel(published.balance.score, published.balance.label)}. ${SORT_BALANCE_CONFIRMED}`,
+      scoreCaption: balanceCaption,
+      scoreAccessibilityLabel: `${sortScoreLabel(published.balance.score, published.balance.label)}. ${balanceCaption}`,
       superWarnings: warnings,
       teams: highlightMoved(
         buildTeamCards(
@@ -549,7 +622,13 @@ export function useSortScreen() {
           leaveActionFor,
           cardsQuery.data
         ),
-        published.lastBolinhas
+        latest?.kind === "bolinhas"
+          ? latest.change.moved.map((person) => ({
+              ...person,
+              toTeamNumber: latest.change.receiverTeamNumber,
+            }))
+          : (latest?.change.moved ?? []),
+        latest?.kind === "bolinhas" ? bolinhasCameFrom : swapCameFrom
       ),
       sections,
       failureMessage: null,
@@ -567,34 +646,12 @@ export function useSortScreen() {
           : published.bolinhasAvailability === "no_giver"
             ? BOLINHAS_NO_GIVER_UNAVAILABLE
             : null,
-      changeNote: published.lastBolinhas
-        ? {
-            title: published.lastBolinhas.allMove
-              ? bolinhasNoteAllMoveTitle(
-                  published.lastBolinhas.moved.length,
-                  published.lastBolinhas.receiverTeamNumber
-                )
-              : bolinhasNoteTitle(
-                  joinNames(
-                    published.lastBolinhas.moved.map((p) => p.displayName)
-                  ),
-                  published.lastBolinhas.receiverTeamNumber,
-                  published.lastBolinhas.moved.length > 1
-                ),
-            caption: bolinhasNoteCaption(
-              published.lastBolinhas.giverTeamNumber,
-              bolinhasAgo(
-                Math.max(
-                  0,
-                  Math.floor(
-                    (nowMs - Date.parse(published.lastBolinhas.createdAt)) /
-                      60_000
-                  )
-                )
-              )
-            ),
-          }
-        : null,
+      onOpenSwap:
+        isConductor && published.eventStatus === "active"
+          ? () => router.push(`/racha/${id}/event/${eventId}/swap`)
+          : null,
+      swapDisabledReason: openMatch ? SWAP_MATCH_OPEN : null,
+      changeNote: latest ? buildChangeNote(latest) : null,
     };
   };
 

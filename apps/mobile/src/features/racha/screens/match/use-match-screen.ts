@@ -6,7 +6,6 @@ import {
   splitOvertime,
   yellowOutSeconds,
   yellowRemaining,
-  type TMatchPerson,
 } from "@meu-racha/domain";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -43,6 +42,7 @@ import {
   matchTeamNowWith,
   sortTeamTitle,
 } from "../../utils/racha-messages";
+import { nextMatchKeepers } from "../../utils/next-match-keepers";
 import {
   cardEventCopy,
   formatClock,
@@ -116,18 +116,6 @@ function teamNumberOf(
   return teamId === match.home.teamId
     ? match.home.teamNumber
     : match.away.teamNumber;
-}
-
-function keeperName(
-  person: TMatchPerson | null,
-  pendingId: string | undefined,
-  queue: { person: TMatchPerson }[]
-): string | null {
-  if (pendingId) {
-    const found = queue.find((entry) => entry.person.personId === pendingId);
-    if (found) return found.person.displayName;
-  }
-  return person?.displayName ?? null;
 }
 
 export function useMatchScreen() {
@@ -262,8 +250,13 @@ export function useMatchScreen() {
     }
   };
 
-  const pending = pendingQuery.data ?? {};
-  const queue = portrait?.goalkeeperQueue ?? [];
+  const nextKeepers = portrait?.nextMatch
+    ? nextMatchKeepers(
+        portrait.nextMatch,
+        portrait.goalkeeperQueue,
+        pendingQuery.data ?? {}
+      )
+    : null;
   const queueRows = matchQueueRows(portrait);
 
   // o Time da sessão vem dos Times publicados; a fila da Partida só traz número e ordem
@@ -634,11 +627,7 @@ export function useMatchScreen() {
             home: {
               teamId: portrait.nextMatch.home.teamId,
               teamNumber: portrait.nextMatch.home.teamNumber,
-              keeperName: keeperName(
-                portrait.nextMatch.home.goalkeeper,
-                pending[portrait.nextMatch.home.teamId],
-                queue
-              ),
+              keeperName: nextKeepers?.home?.displayName ?? null,
               isComplete: portrait.nextMatch.home.isComplete,
               onSwapKeeper:
                 canConduct && !isOffline
@@ -648,11 +637,7 @@ export function useMatchScreen() {
             away: {
               teamId: portrait.nextMatch.away.teamId,
               teamNumber: portrait.nextMatch.away.teamNumber,
-              keeperName: keeperName(
-                portrait.nextMatch.away.goalkeeper,
-                pending[portrait.nextMatch.away.teamId],
-                queue
-              ),
+              keeperName: nextKeepers?.away?.displayName ?? null,
               isComplete: portrait.nextMatch.away.isComplete,
               onSwapKeeper:
                 canConduct && !isOffline

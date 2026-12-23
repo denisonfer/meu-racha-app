@@ -1075,6 +1075,99 @@ export type Database = {
           },
         ];
       };
+      event_sort_swap: {
+        Row: {
+          after_match_number: number | null;
+          created_at: string;
+          created_by: string;
+          event_id: string;
+          guest_id_a: string | null;
+          guest_id_b: string | null;
+          id: number;
+          profile_id_a: string | null;
+          profile_id_b: string | null;
+          team_a_id: string;
+          team_b_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          after_match_number?: number | null;
+          created_at?: string;
+          created_by: string;
+          event_id: string;
+          guest_id_a?: string | null;
+          guest_id_b?: string | null;
+          id?: never;
+          profile_id_a?: string | null;
+          profile_id_b?: string | null;
+          team_a_id: string;
+          team_b_id: string;
+        };
+        Update: {
+          after_match_number?: number | null;
+          created_at?: string;
+          created_by?: string;
+          event_id?: string;
+          guest_id_a?: string | null;
+          guest_id_b?: string | null;
+          id?: never;
+          profile_id_a?: string | null;
+          profile_id_b?: string | null;
+          team_a_id?: string;
+          team_b_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "event_sort_swap_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profile";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "event_sort_swap_guest_id_a_fkey";
+            columns: ["guest_id_a"];
+            isOneToOne: false;
+            referencedRelation: "event_guest";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "event_sort_swap_guest_id_b_fkey";
+            columns: ["guest_id_b"];
+            isOneToOne: false;
+            referencedRelation: "event_guest";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "event_sort_swap_profile_id_a_fkey";
+            columns: ["profile_id_a"];
+            isOneToOne: false;
+            referencedRelation: "profile";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "event_sort_swap_profile_id_b_fkey";
+            columns: ["profile_id_b"];
+            isOneToOne: false;
+            referencedRelation: "profile";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "event_sort_swap_team_a_fk";
+            columns: ["team_a_id", "event_id"];
+            isOneToOne: false;
+            referencedRelation: "event_sort_team";
+            referencedColumns: ["id", "event_id"];
+          },
+          {
+            foreignKeyName: "event_sort_swap_team_b_fk";
+            columns: ["team_b_id", "event_id"];
+            isOneToOne: false;
+            referencedRelation: "event_sort_team";
+            referencedColumns: ["id", "event_id"];
+          },
+        ];
+      };
       event_sort_team: {
         Row: {
           event_id: string;
@@ -2060,6 +2153,7 @@ export type Database = {
       discard_event_match: { Args: { p_match_id: string }; Returns: Json };
       draw_event_bolinhas: {
         Args: {
+          p_chosen?: string[];
           p_event_id: string;
           p_giver_team_id: string;
           p_receiver_team_id: string;
@@ -2473,6 +2567,33 @@ export type Database = {
           p_goalkeeper_a: string;
           p_goalkeeper_b: string;
           p_version: number;
+        };
+        Returns: Json;
+      };
+      swap_event_sort_goalkeepers_confirmed: {
+        Args: {
+          p_event_id: string;
+          p_goalkeeper_a: string;
+          p_goalkeeper_b: string;
+        };
+        Returns: Json;
+      };
+      swap_event_sort_players: {
+        Args: {
+          p_event_id: string;
+          p_person_a: string;
+          p_person_b: string;
+          p_version: number;
+        };
+        Returns: Json;
+      };
+      swap_event_sort_players_confirmed: {
+        Args: {
+          p_event_id: string;
+          p_person_a: string;
+          p_person_b: string;
+          p_team_a: string;
+          p_team_b: string;
         };
         Returns: Json;
       };

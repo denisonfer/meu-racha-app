@@ -82,6 +82,9 @@ export const BottomSheet = ({
     <GorhomBottomSheet
       ref={sheetRef}
       enableDynamicSizing
+      // o padrão (true) junta a folha num elemento só no leitor de tela do iOS
+      // (gorhom/react-native-bottom-sheet#1994)
+      accessible={false}
       enablePanDownToClose={false}
       // o arrasto no miolo fica com a ScrollView da tela, que tem teto de
       // altura; um BottomSheetScrollView faria a folha medir a lista inteira

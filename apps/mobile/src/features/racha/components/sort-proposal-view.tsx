@@ -10,6 +10,7 @@ import {
   SORT_PROPOSAL_SUBTITLE,
   SORT_PROPOSAL_TITLE,
   SORT_RERUN,
+  SWAP_PLAYERS_HINT,
 } from "../utils/racha-messages";
 import { SortBalanceCard } from "./sort-balance-card";
 import { SortFailure } from "./sort-failure";
@@ -22,6 +23,8 @@ type TSortProposalViewProps = TSortTeamsProps & {
   scoreLabel: string;
   scoreCaption: string;
   scoreAccessibilityLabel: string;
+  // “2 trocas”; null sem nenhuma
+  swapBadge: string | null;
   goalkeeperRows: TSortPersonListRow[];
   failureMessage: string | null;
   isBusy: boolean;
@@ -30,7 +33,7 @@ type TSortProposalViewProps = TSortTeamsProps & {
   onConfirm: () => void;
 };
 
-/** S2: proposta que só o Condutor vê, com re-sorteio, troca de Goleiros e confirmação. */
+/** S2: proposta que só o Condutor vê, com re-sorteio, trocas e confirmação. */
 export const SortProposalView = ({
   scoreText,
   scoreLabel,
@@ -38,6 +41,7 @@ export const SortProposalView = ({
   scoreAccessibilityLabel,
   superWarnings,
   teams,
+  swapBadge,
   goalkeeperRows,
   failureMessage,
   isBusy,
@@ -72,10 +76,19 @@ export const SortProposalView = ({
     }
   >
     <View style={styles.titleBlock}>
-      <View style={styles.badge}>
-        <Text preset="caption" color="action" style={styles.badgeLabel}>
-          {SORT_NOT_PUBLISHED.toUpperCase()}
-        </Text>
+      <View style={styles.badges}>
+        <View style={styles.badge}>
+          <Text preset="caption" color="action" style={styles.badgeLabel}>
+            {SORT_NOT_PUBLISHED.toUpperCase()}
+          </Text>
+        </View>
+        {swapBadge ? (
+          <View accessibilityLiveRegion="polite" style={styles.badge}>
+            <Text preset="caption" color="action" style={styles.badgeLabel}>
+              {swapBadge.toUpperCase()}
+            </Text>
+          </View>
+        ) : null}
       </View>
       <Text preset="h1" accessibilityRole="header">
         {SORT_PROPOSAL_TITLE}
@@ -89,6 +102,10 @@ export const SortProposalView = ({
       caption={scoreCaption}
       accessibilityLabel={scoreAccessibilityLabel}
     />
+
+    <Text preset="small" color="muted">
+      {SWAP_PLAYERS_HINT}
+    </Text>
 
     <SortTeams superWarnings={superWarnings} teams={teams} />
 
@@ -106,6 +123,7 @@ export const SortProposalView = ({
 
 const styles = StyleSheet.create({
   titleBlock: { gap: 6, alignItems: "flex-start" },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   badge: {
     paddingHorizontal: 9,
     paddingVertical: 5,

@@ -1,11 +1,12 @@
 import { StyleSheet, View } from "react-native";
-import { Bolinha, Button, Text } from "@/ui/components";
+import { Bolinha, Button, Icon, Text } from "@/ui/components";
 import {
   BOLINHAS,
   BOLINHAS_UNAVAILABLE_A11Y,
   MATCH_VIEW,
   SORT_CONFIRMED_TITLE,
   SORT_INCLUDE_PERSON,
+  SWAP_PLAYERS,
   type TTerm,
 } from "../utils/racha-messages";
 import { ChangeNote } from "./change-note";
@@ -41,10 +42,17 @@ type TSortPublishedViewProps = TSortTeamsProps & {
   onOpenBolinhas: (() => void) | null;
   // com o botão desabilitado, o motivo vem escrito embaixo
   bolinhasDisabledReason: string | null;
+  // troca manual: só o Condutor, e só sem Partida aberta
+  onOpenSwap: (() => void) | null;
+  swapDisabledReason: string | null;
   changeNote: TChangeNote | null;
 };
 
-export type TChangeNote = { title: string; caption: string };
+export type TChangeNote = {
+  kind: "bolinhas" | "swap";
+  title: string;
+  caption: string;
+};
 
 /** S3: os mesmos Times para todos; as ações vêm prontas por papel. */
 export const SortPublishedView = ({
@@ -62,6 +70,8 @@ export const SortPublishedView = ({
   onOpenMatch,
   onOpenBolinhas,
   bolinhasDisabledReason,
+  onOpenSwap,
+  swapDisabledReason,
   changeNote,
 }: TSortPublishedViewProps) => {
   const content = (
@@ -74,7 +84,7 @@ export const SortPublishedView = ({
         <Text color="muted">
           {when} · {place}
         </Text>
-        {onOpenMatch || onOpenBolinhas ? (
+        {onOpenMatch || onOpenBolinhas || onOpenSwap ? (
           <View style={styles.buttons}>
             {onOpenMatch ? (
               <Button
@@ -98,6 +108,17 @@ export const SortPublishedView = ({
                 style={styles.flex}
               />
             ) : null}
+            {onOpenSwap ? (
+              <Button
+                title={SWAP_PLAYERS}
+                icon="swap"
+                preset="outline"
+                onPress={onOpenSwap}
+                isDisabled={swapDisabledReason !== null}
+                accessibilityHint={swapDisabledReason ?? undefined}
+                style={styles.flex}
+              />
+            ) : null}
           </View>
         ) : null}
         {bolinhasDisabledReason ? (
@@ -105,11 +126,22 @@ export const SortPublishedView = ({
             {bolinhasDisabledReason}
           </Text>
         ) : null}
+        {onOpenSwap && swapDisabledReason ? (
+          <Text preset="small" color="muted">
+            {swapDisabledReason}
+          </Text>
+        ) : null}
       </View>
 
       {changeNote ? (
         <ChangeNote
-          icon={<Bolinha state="blue" size={28} />}
+          icon={
+            changeNote.kind === "swap" ? (
+              <Icon name="swap" size={28} color="action" />
+            ) : (
+              <Bolinha state="blue" size={28} />
+            )
+          }
           title={changeNote.title}
           caption={changeNote.caption}
         />
@@ -157,6 +189,13 @@ export const SortPublishedView = ({
 
 const styles = StyleSheet.create({
   titleBlock: { gap: 6, alignItems: "flex-start" },
-  buttons: { alignSelf: "stretch", flexDirection: "row", gap: 8, marginTop: 2 },
-  flex: { flex: 1 },
+  // em tela estreita o que não cabe desce e ocupa a linha inteira
+  buttons: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 2,
+  },
+  flex: { flexGrow: 1, maxWidth: "100%" },
 });

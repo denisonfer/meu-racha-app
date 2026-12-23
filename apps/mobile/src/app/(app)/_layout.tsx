@@ -94,7 +94,12 @@ export default function AppLayout() {
         name="racha/[id]/event/[eventId]/sort-leave"
         options={BOTTOM_SHEET_SCREEN_OPTIONS}
       />
+      <Stack.Screen
+        name="racha/[id]/event/[eventId]/sort-rerun"
+        options={BOTTOM_SHEET_SCREEN_OPTIONS}
+      />
       <Stack.Screen name="racha/[id]/event/[eventId]/bolinhas" />
+      <Stack.Screen name="racha/[id]/event/[eventId]/swap" />
       <Stack.Screen name="racha/[id]/event/[eventId]/resenha" />
       <Stack.Screen name="racha/[id]/season" />
       {/* sem arrastar para voltar no meio da animação */}

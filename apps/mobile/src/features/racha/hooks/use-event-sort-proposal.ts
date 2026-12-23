@@ -22,7 +22,7 @@ export function useEventSortProposal(
 }
 
 /**
- * Sortear/re-sortear, trocar Goleiros e confirmar. A proposta e os Times só
+ * Sortear/re-sortear, trocar pessoas de Time e confirmar. A proposta e os Times só
  * mudam na tela com a resposta do banco; erro não deixa confirmação otimista.
  */
 export function useEventSortDraft(rachaId: string, eventId: string) {
@@ -49,6 +49,20 @@ export function useEventSortDraft(rachaId: string, eventId: string) {
         vars.version,
         vars.goalkeeperA,
         vars.goalkeeperB
+      ),
+    onSuccess: (proposal) => queryClient.setQueryData(proposalKey, proposal),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: proposalKey });
+    },
+  });
+
+  const swapPlayers = useMutation({
+    mutationFn: (vars: { version: number; personA: string; personB: string }) =>
+      rachaApi.swapEventSortPlayers(
+        eventId,
+        vars.version,
+        vars.personA,
+        vars.personB
       ),
     onSuccess: (proposal) => queryClient.setQueryData(proposalKey, proposal),
     onError: () => {
@@ -84,6 +98,7 @@ export function useEventSortDraft(rachaId: string, eventId: string) {
   return {
     prepareEventSort: prepare.mutateAsync,
     swapEventSortGoalkeepers: swapGoalkeepers.mutateAsync,
+    swapEventSortPlayers: swapPlayers.mutateAsync,
     confirmEventSort: confirm.mutateAsync,
   };
 }

@@ -1,6 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import type { TReceiptReason } from "../racha-types";
 import {
+  bolinhasChooseAfter,
+  sortBalanceConfirmed,
+  sortRerunText,
+  SWAP_MATCH_STARTED,
+  swapCountLabel,
+  swapDoneToast,
+  swapMovedText,
+  swapNoteTitle,
+  swapNotifiedText,
+  swapPairText,
+  swapStarsText,
   ACTION_FAILED,
   ATTENDANCE_CREDIT_ALREADY_USED,
   ATTENDANCE_MENSALISTA_PAID,
@@ -439,5 +450,83 @@ describe("attendanceCapacity", () => {
     expect(
       attendanceCapacity({ spotLimit: null, lineCount: 1, total: 1 })
     ).toEqual({ count: 1, label: "confirmado" });
+  });
+});
+
+describe("troca manual", () => {
+  const at = (
+    name: string,
+    teamNumber: number | null,
+    queueOrder?: number
+  ) => ({
+    name,
+    teamNumber,
+    queueOrder: queueOrder ?? null,
+  });
+
+  test("singular e plural", () => {
+    expect([swapCountLabel(1), swapCountLabel(2)]).toEqual([
+      "1 troca",
+      "2 trocas",
+    ]);
+    expect(sortRerunText(1)).toBe("Re-sortear desfaz a troca que você fez.");
+    expect(sortRerunText(2)).toBe(
+      "Re-sortear desfaz as 2 trocas que você fez."
+    );
+    expect(sortBalanceConfirmed(0)).toBe("Equilíbrio do Sorteio confirmado");
+    expect(sortBalanceConfirmed(1)).toBe(
+      "Equilíbrio do Sorteio, antes de 1 troca"
+    );
+    expect(sortBalanceConfirmed(2)).toBe(
+      "Equilíbrio do Sorteio, antes de 2 trocas"
+    );
+  });
+
+  test("resumo de linha e da fila do gol", () => {
+    expect(swapPairText(at("Pedro H.", 1), at("Lucas M.", 2))).toBe(
+      "Pedro H. (Time 1) \u2194\uFE0E Lucas M. (Time 2)"
+    );
+    expect(swapPairText(at("Caio", null, 1), at("João", null, 3))).toBe(
+      "Caio (1º da fila) \u2194\uFE0E João (3º da fila)"
+    );
+    expect(
+      swapStarsText([
+        { teamNumber: 1, before: 18, after: 17 },
+        { teamNumber: 2, before: 16, after: 17 },
+      ])
+    ).toBe("Time 1: 18 → 17 · Time 2: 16 → 17");
+  });
+
+  test("frase de aviso", () => {
+    expect(swapNotifiedText([])).toBeNull();
+    expect(swapNotifiedText(["Pedro H."])).toBe("Pedro H. vai ser avisado.");
+    expect(swapNotifiedText(["Pedro H.", "Lucas M."])).toBe(
+      "Os dois vão ser avisados."
+    );
+  });
+
+  test("sucesso, nota e erros", () => {
+    expect(swapDoneToast(at("Pedro H.", 1), at("Lucas M.", 2))).toBe(
+      "Pedro H. e Lucas M. trocaram de Time."
+    );
+    expect(swapDoneToast(at("Caio", null, 1), at("João", 1))).toBe(
+      "Caio e João trocaram de lugar."
+    );
+    expect(
+      swapNoteTitle(
+        { displayName: "Pedro H.", toTeamNumber: 2 },
+        { displayName: "Lucas M.", toTeamNumber: 1 }
+      )
+    ).toBe("Troca · Pedro H. foi para o Time 2 e Lucas M. para o Time 1.");
+    expect(swapMovedText(at("Lucas M.", 2))).toBe(
+      "Lucas M. não está mais no Time 2. Escolha de novo."
+    );
+    expect(sortErrorMessage("match_open")).toBe(SWAP_MATCH_STARTED);
+  });
+
+  test("consequência de escolher nas Bolinhas", () => {
+    expect(bolinhasChooseAfter(4, 5, 1, 5)).toBe(
+      "O Time 4 fica com 5 de 5 e o Time 5 com 1 de 5."
+    );
   });
 });

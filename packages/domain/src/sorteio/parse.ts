@@ -4,6 +4,7 @@ import { POSITION_LAYERS, type TPositionLayer } from "../racha/position-detail";
 import type { TMatchArrival } from "../match/types";
 import type {
   TLastBolinhas,
+  TLastSwap,
   TPublishedSort,
   TSortAttendanceStatus,
   TSortBalance,
@@ -11,6 +12,7 @@ import type {
   TSortGoalkeeperQueueEntry,
   TSortLeftPlayer,
   TSortMode,
+  TSortMovedPerson,
   TSortPerson,
   TSortPlayer,
   TSortProposal,
@@ -227,6 +229,28 @@ function leftPlayer(value: unknown, photo: TPhotoResolver): TSortLeftPlayer {
   };
 }
 
+function movedPerson(value: unknown, photo: TPhotoResolver): TSortMovedPerson {
+  const raw = obj(value);
+  return {
+    ...parseSortPerson(raw, photo),
+    fromTeamNumber: num(raw.from_team_number),
+  };
+}
+
+// banco sem as migrations da troca não manda o campo: nenhuma troca
+const swapCount = (value: unknown) => (value == null ? 0 : num(value));
+
+function lastSwap(value: unknown, photo: TPhotoResolver): TLastSwap | null {
+  if (value == null) return null;
+  const raw = obj(value);
+  const [a, b, ...rest] = list(raw.moved).map((item) => ({
+    ...movedPerson(item, photo),
+    toTeamNumber: num(obj(item).to_team_number),
+  }));
+  if (!a || !b || rest.length > 0) throw invalid();
+  return { createdAt: str(raw.created_at), moved: [a, b] };
+}
+
 function lastBolinhas(
   value: unknown,
   photo: TPhotoResolver
@@ -238,13 +262,7 @@ function lastBolinhas(
     receiverTeamNumber: num(raw.receiver_team_number),
     allMove: bool(raw.all_move),
     createdAt: str(raw.created_at),
-    moved: list(raw.moved).map((item) => {
-      const moved = obj(item);
-      return {
-        ...parseSortPerson(moved, photo),
-        fromTeamNumber: num(moved.from_team_number),
-      };
-    }),
+    moved: list(raw.moved).map((item) => movedPerson(item, photo)),
   };
 }
 
@@ -281,6 +299,7 @@ export function parseSortProposal(
     considerPosition: bool(raw.consider_position),
     confirmedCount: num(raw.confirmed_count),
     notAttendedCount: num(raw.not_attended_count),
+    swapCount: swapCount(raw.swap_count),
   };
   const state = oneOf(raw.state, ["none", "stale", "ready"] as const);
   if (state !== "ready") return { ...counts, state };
@@ -295,6 +314,7 @@ export function parseSortProposal(
     teams: list(raw.teams).map((item) => team(item, photo)),
     goalkeepersPerTeam: bool(raw.goalkeepers_per_team),
     goalkeeperQueue: goalkeeperQueue(raw.goalkeeper_queue, photo),
+    swapped: list(raw.swapped ?? []).map((item) => movedPerson(item, photo)),
   };
 }
 
@@ -333,5 +353,7 @@ export function parsePublishedSort(
       BOLINHAS_AVAILABILITY
     ),
     lastBolinhas: lastBolinhas(raw.last_bolinhas, photo),
+    swapCount: swapCount(raw.swap_count),
+    lastSwap: lastSwap(raw.last_swap, photo),
   };
 }

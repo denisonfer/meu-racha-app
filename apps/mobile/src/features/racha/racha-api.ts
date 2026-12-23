@@ -108,6 +108,8 @@ const RAISE_EXCEPTION_CODES = [
   "roster_changed",
   "proposal_outdated",
   "goalkeeper_not_found",
+  "player_not_found",
+  "same_team",
   "team_full",
   "sort_confirmed",
   "sort_not_confirmed",
@@ -131,6 +133,9 @@ const RAISE_EXCEPTION_CODES = [
   "no_donor",
   "entering_not_active",
   "invalid_pair",
+  "choice_not_allowed",
+  "wrong_choice_count",
+  "player_not_in_team",
   "nudge_limit_reached",
   "nobody_to_nudge",
   "event_started",
@@ -1290,6 +1295,65 @@ async function swapEventSortGoalkeepers(
   return parseSortProposal(data, toPhotoUrl);
 }
 
+async function swapEventSortPlayers(
+  eventId: string,
+  version: number,
+  personA: string,
+  personB: string
+): Promise<TSortProposal> {
+  const { data, error, status } = await supabase.rpc(
+    "swap_event_sort_players",
+    {
+      p_event_id: eventId,
+      p_version: version,
+      p_person_a: personA,
+      p_person_b: personB,
+    }
+  );
+  if (error) throw toCodedError(error, status);
+  return parseSortProposal(data, toPhotoUrl);
+}
+
+/** O Time de cada um é o que a tela mostrou: se mudou, o banco recusa. */
+async function swapEventSortPlayersConfirmed(input: {
+  eventId: string;
+  personA: string;
+  teamA: string;
+  personB: string;
+  teamB: string;
+}): Promise<TPublishedSort> {
+  const { data, error, status } = await supabase.rpc(
+    "swap_event_sort_players_confirmed",
+    {
+      p_event_id: input.eventId,
+      p_person_a: input.personA,
+      p_team_a: input.teamA,
+      p_person_b: input.personB,
+      p_team_b: input.teamB,
+    }
+  );
+  if (error) throw toCodedError(error, status);
+  return parsePublishedSort(data, toPhotoUrl);
+}
+
+/** Sem o lugar de cada um: o mesmo pedido duas vezes desfaz a troca. */
+async function swapEventSortGoalkeepersConfirmed(input: {
+  eventId: string;
+  goalkeeperA: string;
+  goalkeeperB: string;
+}): Promise<TPublishedSort> {
+  const { data, error, status } = await supabase.rpc(
+    "swap_event_sort_goalkeepers_confirmed",
+    {
+      p_event_id: input.eventId,
+      p_goalkeeper_a: input.goalkeeperA,
+      p_goalkeeper_b: input.goalkeeperB,
+    }
+  );
+  if (error) throw toCodedError(error, status);
+  return parsePublishedSort(data, toPhotoUrl);
+}
+
 async function confirmEventSort(
   eventId: string,
   version: number
@@ -1357,11 +1421,14 @@ async function drawEventBolinhas(input: {
   eventId: string;
   giverTeamId: string;
   receiverTeamId: string;
+  // null: o saco sorteia
+  chosen: string[] | null;
 }): Promise<TDrawnBolinhas> {
   const { data, error, status } = await supabase.rpc("draw_event_bolinhas", {
     p_event_id: input.eventId,
     p_giver_team_id: input.giverTeamId,
     p_receiver_team_id: input.receiverTeamId,
+    ...(input.chosen ? { p_chosen: input.chosen } : {}),
   });
   if (error) throw toCodedError(error, status);
   return parseDrawnBolinhas(data, toPhotoUrl);
@@ -1786,6 +1853,9 @@ export const rachaApi = {
   setMonthlyPass,
   prepareEventSort,
   swapEventSortGoalkeepers,
+  swapEventSortPlayers,
+  swapEventSortPlayersConfirmed,
+  swapEventSortGoalkeepersConfirmed,
   confirmEventSort,
   getEventSortProposal,
   getEventSort,

@@ -2,6 +2,7 @@
 // como no Cadastro) e roda o Maestro com elas. Contas novas a cada rodada: apagar
 // o usuário não cascateia e o limite de rachas do Dono travaria a mesma conta.
 import { createClient } from "@supabase/supabase-js";
+import { seedSwapRacha } from "./swap-seed";
 
 const repoRoot = `${import.meta.dir}/../../..`;
 
@@ -183,6 +184,37 @@ if (seed.exitCode !== 0) {
   process.exit(1);
 }
 
+// Troca manual: um Dono e um Racha por fluxo (rascunho e confirmado).
+const stampShort = String(stamp).slice(-5);
+const swapEnv: string[] = [];
+for (const [key, confirm] of [
+  ["DRAFT", false],
+  ["CONF", true],
+] as const) {
+  const swapEmail = `e2e${stamp}-troca-${key.toLowerCase()}@meuracha.test`;
+  const swapPassword = crypto.randomUUID();
+  const ownerId = await createAccount(swapEmail, swapPassword, "Dono Troca");
+  const rachaName = `Troca ${key} ${stampShort}`;
+  const data = seedSwapRacha(ownerId, rachaName, confirm);
+  const vars: Record<string, string> = {
+    EMAIL: swapEmail,
+    PASSWORD: swapPassword,
+    RACHA: rachaName,
+    LINK: data.link,
+    A1: data.t1[0]!,
+    A2: data.t1[1]!,
+    B1: data.t2[0]!,
+    B2: data.t2[1]!,
+    C1: data.t3[0]!,
+    C2: data.t3[1]!,
+    Q1: data.queue[0]!,
+    Q2: data.queue[1]!,
+    Q3: data.queue[2]!,
+  };
+  for (const [name, value] of Object.entries(vars)) {
+    swapEnv.push("-e", `${key}_${name}=${value}`);
+  }
+}
 // O addMedia do Maestro só acha arquivo relativo ao fluxo: o print real (E2E_RECEIPT_IMAGE,
 // fora do git, tem dado pessoal) é copiado para a pasta do fluxo real e apagado no fim.
 const realPrint = `${import.meta.dir}/real/receipt-real.jpg`;
@@ -220,6 +252,7 @@ const maestro = Bun.spawnSync(
     `E2E_OWNER_EMAIL=${receiptOwnerEmail}`,
     "-e",
     `E2E_OWNER_PASSWORD=${receiptOwnerPassword}`,
+    ...swapEnv,
     // sem argumento roda a pasta toda; com um, só aquele fluxo
     ...(process.argv.length > 2 ? process.argv.slice(2) : [import.meta.dir]),
   ],

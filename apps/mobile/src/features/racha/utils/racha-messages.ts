@@ -392,6 +392,12 @@ export function sortErrorMessage(code: string): string {
       return SORT_NO_PROPOSAL;
     case "goalkeeper_not_found":
       return SORT_GOALKEEPER_NOT_FOUND;
+    case "player_not_found":
+    case "player_not_in_team":
+    case "same_team":
+      return SWAP_TEAMS_CHANGED;
+    case "match_open":
+      return SWAP_MATCH_STARTED;
     case "team_full":
       return SORT_TEAM_FULL;
     case "sort_confirmed":
@@ -1090,6 +1096,20 @@ export const bolinhasAgo = (minutes: number) =>
   minutes < 1 ? "agora" : `há ${minutes} min`;
 export const bolinhasCameFrom = (team: number) =>
   `Bolinhas · veio do Time ${team}`;
+export const BOLINHAS_CHOOSE = "Escolher quem vai";
+export const BOLINHAS_CHOOSE_BACK = "Voltar";
+export const BOLINHAS_MOVE_FAILED_TITLE = "Não deu pra mover os jogadores";
+export const bolinhasChooseTitle = (receiver: number) =>
+  `Quem vai para o Time ${receiver}?`;
+export const bolinhasChooseCount = (chosen: number, spots: number) =>
+  `${chosen} de ${spots}`;
+export const bolinhasChooseAfter = (
+  receiver: number,
+  giver: number,
+  giverLeft: number,
+  cap: number
+) =>
+  `O Time ${receiver} fica com ${cap} de ${cap} e o Time ${giver} com ${giverLeft} de ${cap}.`;
 export const bolinhasNotConductorText = (name: string) =>
   `${name} assumiu a condução. Nada mudou nos Times.`;
 export const bolinhasLegend = (n: number, blue: boolean) =>
@@ -1098,6 +1118,70 @@ export const bolinhasLegend = (n: number, blue: boolean) =>
     : `${n} ${n === 1 ? "VERMELHA" : "VERMELHAS"}`;
 export const bolinhasColumnCount = (n: number, total: number) =>
   `${n}/${total}`;
+
+// --- Troca manual ---
+export const SWAP_PLAYERS = "Trocar jogadores";
+export const SWAP_PLAYERS_HINT =
+  "Toque em um jogador e depois em outro de outro Time para trocá-los.";
+export const SWAP_CONFIRM = "Confirmar troca";
+export const SWAP_MATCH_OPEN = "Termine a Partida para trocar jogadores.";
+export const SWAP_MATCH_STARTED = `Uma Partida começou. ${SWAP_MATCH_OPEN}`;
+export const SWAP_TEAMS_CHANGED = "Os Times mudaram. Escolha de novo.";
+export const SORT_RERUN_TITLE = "Re-sortear os Times?";
+export const swapCountLabel = (n: number) =>
+  n === 1 ? "1 troca" : `${n} trocas`;
+export const sortRerunText = (n: number) =>
+  n === 1
+    ? "Re-sortear desfaz a troca que você fez."
+    : `Re-sortear desfaz as ${n} trocas que você fez.`;
+export const sortBalanceConfirmed = (swaps: number) =>
+  swaps === 0
+    ? SORT_BALANCE_CONFIRMED
+    : `Equilíbrio do Sorteio, antes de ${swapCountLabel(swaps)}`;
+export const swapCameFrom = (team: number) => `veio do Time ${team}`;
+
+type TSwapPlace = {
+  name: string;
+  teamNumber: number | null;
+  queueOrder: number | null;
+};
+const swapWithPlace = ({ name, teamNumber, queueOrder }: TSwapPlace) =>
+  `${name} (${teamNumber !== null ? sortTeamTitle(teamNumber) : `${queueOrder}º da fila`})`;
+export const swapPairText = (a: TSwapPlace, b: TSwapPlace) =>
+  // U+FE0E pede a forma de texto: sem ele o iOS desenha ↔ como emoji
+  `${swapWithPlace(a)} \u2194\uFE0E ${swapWithPlace(b)}`;
+export const swapStarsText = (
+  sums: { teamNumber: number; before: number; after: number }[]
+) =>
+  sums
+    .map(
+      (sum) => `${sortTeamTitle(sum.teamNumber)}: ${sum.before} → ${sum.after}`
+    )
+    .join(" · ");
+export const swapNotifiedText = (names: string[]) =>
+  names.length === 0
+    ? null
+    : names.length === 1
+      ? `${names[0]} vai ser avisado.`
+      : "Os dois vão ser avisados.";
+/** O banco devolve só o código: o nome sai da escolha comparada com os Times de agora. */
+export const swapMovedText = ({ name, teamNumber, queueOrder }: TSwapPlace) =>
+  teamNumber !== null
+    ? leftTeamText(name, teamNumber)
+    : `${name} não é mais o ${queueOrder}º da fila do gol. Escolha de novo.`;
+export const leftTeamText = (name: string, team: number) =>
+  `${name} não está mais no ${sortTeamTitle(team)}. Escolha de novo.`;
+export const swapDoneToast = (a: TSwapPlace, b: TSwapPlace) =>
+  `${a.name} e ${b.name} trocaram de ${a.teamNumber !== null && b.teamNumber !== null ? "Time" : "lugar"}.`;
+export const swapNoteTitle = (
+  a: { displayName: string; toTeamNumber: number },
+  b: { displayName: string; toTeamNumber: number }
+) =>
+  `Troca · ${a.displayName} foi para o ${sortTeamTitle(a.toTeamNumber)} e ${b.displayName} para o ${sortTeamTitle(b.toTeamNumber)}.`;
+export const conductionLostText = (conductorName: string | null) =>
+  conductorName
+    ? bolinhasNotConductorText(conductorName)
+    : BOLINHAS_NOT_CONDUCTOR_NO_NAME;
 
 export const RESENHA = "Resenha";
 export const RESENHA_SHARE = "Compartilhar";

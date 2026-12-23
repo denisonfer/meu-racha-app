@@ -20,6 +20,10 @@ name: Enviar comprovante
 - extendedWaitUntil:
     visible: "Já fez o PIX?"
     timeout: 15000
+# em 390x844 o botão nasce cortado na base: rola antes de tocar
+- scrollUntilVisible:
+    element: "Enviar comprovante"
+    centerElement: true
 - tapOn: "Enviar comprovante"
 # a galeria abre pelo botão; o print do addMedia é o único (ou o mais novo)
 - tapOn: "Escolher da galeria"

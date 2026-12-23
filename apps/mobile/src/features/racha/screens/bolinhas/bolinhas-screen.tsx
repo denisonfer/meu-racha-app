@@ -8,19 +8,23 @@ import {
   BOLINHAS_BACK_TO_TEAMS,
   BOLINHAS_CHANGED_TEXT,
   BOLINHAS_CHANGED_TITLE,
-  BOLINHAS_NOT_CONDUCTOR_NO_NAME,
+  BOLINHAS_CHOOSE,
+  BOLINHAS_CHOOSE_BACK,
   BOLINHAS_DRAW,
   BOLINHAS_FAILED_TEXT,
   BOLINHAS_FAILED_TITLE,
   BOLINHAS_GIVER,
   BOLINHAS_HELP,
   BOLINHAS_MOVE,
+  BOLINHAS_MOVE_FAILED_TITLE,
   BOLINHAS_NOT_CONDUCTOR_TITLE,
   BOLINHAS_PICK_GIVER_FIRST,
   BOLINHAS_RECEIVER,
   BOLINHAS_RETRY,
-  bolinhasNotConductorText,
+  bolinhasChooseAfter,
+  conductionLostText,
 } from "../../utils/racha-messages";
+import { BolinhasChoose } from "./bolinhas-choose";
 import { BolinhasSummary } from "./bolinhas-summary";
 import { BolinhasTeamList } from "./bolinhas-team-list";
 import { BolinhasUnavailable } from "./bolinhas-unavailable";
@@ -28,12 +32,14 @@ import { useBolinhasScreen } from "./use-bolinhas-screen";
 
 type TBolinhasError = ReturnType<typeof useBolinhasScreen>["error"];
 
-const errorTitle = (error: NonNullable<TBolinhasError>) =>
+const errorTitle = (error: NonNullable<TBolinhasError>, isChoosing: boolean) =>
   error.kind === "conduction"
     ? BOLINHAS_NOT_CONDUCTOR_TITLE
     : error.kind === "changed"
       ? BOLINHAS_CHANGED_TITLE
-      : BOLINHAS_FAILED_TITLE;
+      : isChoosing
+        ? BOLINHAS_MOVE_FAILED_TITLE
+        : BOLINHAS_FAILED_TITLE;
 
 const errorText = (error: NonNullable<TBolinhasError>) =>
   error.kind === "network"
@@ -42,9 +48,7 @@ const errorText = (error: NonNullable<TBolinhasError>) =>
       ? BOLINHAS_CHANGED_TEXT
       : error.kind === "other"
         ? error.message
-        : error.conductorName
-          ? bolinhasNotConductorText(error.conductorName)
-          : BOLINHAS_NOT_CONDUCTOR_NO_NAME;
+        : conductionLostText(error.conductorName);
 
 /** M1–M4 e R3: o Condutor escolhe quem cede e quem recebe. */
 export const BolinhasScreen = () => {
@@ -70,7 +74,7 @@ export const BolinhasScreen = () => {
       ? BOLINHAS_BACK_TO_TEAMS
       : s.error?.kind === "network"
         ? BOLINHAS_RETRY
-        : s.summary?.allMove
+        : s.choose || s.summary?.allMove
           ? BOLINHAS_MOVE
           : BOLINHAS_DRAW;
 
@@ -87,38 +91,74 @@ export const BolinhasScreen = () => {
       <SortPage
         footer={
           <>
-            {s.summary ? <BolinhasSummary {...s.summary} /> : null}
+            {s.choose ? (
+              <Text preset="small" color="muted">
+                {bolinhasChooseAfter(
+                  s.choose.receiverNumber,
+                  s.choose.giverNumber,
+                  s.choose.people.length - s.choose.spots,
+                  s.capacity
+                )}
+              </Text>
+            ) : s.summary ? (
+              <BolinhasSummary {...s.summary} />
+            ) : null}
             <Button
               title={primaryLabel}
               isDisabled={s.primary.isDisabled}
               onPress={s.primary.onPress}
               isLoading={s.isBusy}
             />
+            {s.choose ? (
+              <Button
+                title={BOLINHAS_CHOOSE_BACK}
+                preset="outline"
+                isDisabled={s.isBusy}
+                onPress={s.onStopChoosing}
+              />
+            ) : s.onChoose ? (
+              <Button
+                title={BOLINHAS_CHOOSE}
+                preset="outline"
+                isDisabled={s.isBusy}
+                onPress={s.onChoose}
+              />
+            ) : null}
           </>
         }
       >
-        <Text preset="small" color="muted">
-          {BOLINHAS_HELP}
-        </Text>
-        {s.error ? (
+        {s.choose ? null : (
+          <Text preset="small" color="muted">
+            {BOLINHAS_HELP}
+          </Text>
+        )}
+        {s.choiceLostText ? (
+          <NoticeBanner tone="warning" text={s.choiceLostText} />
+        ) : s.error ? (
           <NoticeBanner
             tone="warning"
             isAlert
-            title={errorTitle(s.error)}
+            title={errorTitle(s.error, s.choose !== null)}
             text={errorText(s.error)}
           />
         ) : null}
-        <BolinhasTeamList
-          title={BOLINHAS_GIVER}
-          rows={s.giverRows}
-          onChange={s.hasGiver ? s.onChangeGiver : undefined}
-        />
-        <BolinhasTeamList
-          title={BOLINHAS_RECEIVER}
-          rows={s.receiverRows}
-          isMuted={!s.hasGiver}
-          helper={s.hasGiver ? undefined : BOLINHAS_PICK_GIVER_FIRST}
-        />
+        {s.choose ? (
+          <BolinhasChoose {...s.choose} />
+        ) : (
+          <>
+            <BolinhasTeamList
+              title={BOLINHAS_GIVER}
+              rows={s.giverRows}
+              onChange={s.hasGiver ? s.onChangeGiver : undefined}
+            />
+            <BolinhasTeamList
+              title={BOLINHAS_RECEIVER}
+              rows={s.receiverRows}
+              isMuted={!s.hasGiver}
+              helper={s.hasGiver ? undefined : BOLINHAS_PICK_GIVER_FIRST}
+            />
+          </>
+        )}
       </SortPage>
     </Screen>
   );

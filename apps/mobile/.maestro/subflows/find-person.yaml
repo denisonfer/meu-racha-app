@@ -1,0 +1,13 @@
+appId: app.meuracha
+name: Rola até a pessoa, esteja ela acima ou abaixo
+---
+# os Times mudam a cada sorteio: volta ao topo e procura descendo
+- repeat:
+    times: 3
+    commands:
+      - swipe:
+          start: "50%,35%"
+          end: "50%,85%"
+- scrollUntilVisible:
+    element: "${PERSON}"
+    centerElement: true

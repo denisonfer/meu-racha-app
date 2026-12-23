@@ -74,7 +74,12 @@ type TSortProposalCounts = {
   // linha e goleiros contam só quem veio; confirmados sem "veio" ficam fora do Sorteio
   confirmedCount: number;
   notAttendedCount: number;
+  // toques de troca no rascunho; também em stale, porque re-sortear as desfaz
+  swapCount: number;
 };
+
+/** Quem mudou de Time, com o Time de onde saiu. */
+export type TSortMovedPerson = TSortPerson & { fromTeamNumber: number };
 
 export type TSortProposal =
   | (TSortProposalCounts & { state: "none" | "stale" })
@@ -87,6 +92,8 @@ export type TSortProposal =
       teams: TSortTeam[];
       goalkeepersPerTeam: boolean;
       goalkeeperQueue: TSortGoalkeeperQueueEntry[];
+      // só quem está fora do Time em que o Sorteio o colocou
+      swapped: TSortMovedPerson[];
     });
 
 export type TSortWaitingReason = "waitlisted" | "not_attended";
@@ -122,7 +129,15 @@ export type TLastBolinhas = {
   allMove: boolean;
   createdAt: string;
   // só as azuis, com o Time de onde saíram
-  moved: (TSortPerson & { fromTeamNumber: number })[];
+  moved: TSortMovedPerson[];
+};
+
+type TSwappedPerson = TSortMovedPerson & { toTeamNumber: number };
+
+/** A última troca de linha confirmada, com o mesmo prazo da nota das Bolinhas. */
+export type TLastSwap = {
+  createdAt: string;
+  moved: [TSwappedPerson, TSwappedPerson];
 };
 
 export type TPublishedSort =
@@ -147,4 +162,7 @@ export type TPublishedSort =
       nextArrival: TMatchArrival;
       bolinhasAvailability: TBolinhasAvailability;
       lastBolinhas: TLastBolinhas | null;
+      // trocas de linha depois de confirmado; o Balance continua o do Sorteio
+      swapCount: number;
+      lastSwap: TLastSwap | null;
     };

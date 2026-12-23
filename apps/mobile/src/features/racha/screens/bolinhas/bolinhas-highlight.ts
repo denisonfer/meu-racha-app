@@ -1,37 +1,31 @@
-import type { TLastBolinhas } from "@meu-racha/domain";
+import type { TSortMovedPerson } from "@meu-racha/domain";
 import type { TSortTeamsProps } from "../../components/sort-teams";
-import type { TSortTeamCardPerson } from "../../components/sort-team-card";
-import { bolinhasCameFrom } from "../../utils/racha-messages";
+import { sortPersonId } from "../../utils/sort-view";
+import { mapCardPlayers } from "../sort/build-sort-views";
 
-/** A1: quem veio pelas Bolinhas fica em destaque, com a origem na linha de detalhe. */
+/** Quem mudou de Time fica em destaque, com a origem na linha de detalhe. */
 export function highlightMoved(
   teams: TSortTeamsProps["teams"],
-  last: TLastBolinhas | null
+  // sem toTeamNumber, vale o Time em que a pessoa estiver
+  moved: (TSortMovedPerson & { toTeamNumber?: number })[],
+  detailOf: (fromTeamNumber: number) => string
 ): TSortTeamsProps["teams"] {
-  if (!last) return teams;
-  const moved = new Map(
-    last.moved.map((person) => [
-      person.profileId ?? person.guestId ?? "",
-      person.fromTeamNumber,
-    ])
-  );
-  const mark = (person: TSortTeamCardPerson): TSortTeamCardPerson => {
-    const from = moved.get(person.key);
-    return from === undefined
-      ? person
-      : { ...person, isHighlighted: true, detail: bolinhasCameFrom(from) };
-  };
-  return teams.map((team) =>
-    team.key === `team:${last.receiverTeamNumber}`
-      ? {
-          ...team,
-          players: team.players.map(mark),
-          playerGroups:
-            team.playerGroups?.map((group) => ({
-              ...group,
-              players: group.players.map(mark),
-            })) ?? null,
-        }
-      : team
-  );
+  const byId = new Map(moved.map((person) => [sortPersonId(person), person]));
+  return mapCardPlayers(teams, (person, teamKey) => {
+    const found = byId.get(person.key);
+    if (
+      !found ||
+      (found.toTeamNumber !== undefined &&
+        teamKey !== `team:${found.toTeamNumber}`)
+    ) {
+      return person;
+    }
+    const detail = detailOf(found.fromTeamNumber);
+    return {
+      ...person,
+      isHighlighted: true,
+      detail,
+      accessibilityLabel: `${person.accessibilityLabel}, ${detail}`,
+    };
+  });
 }

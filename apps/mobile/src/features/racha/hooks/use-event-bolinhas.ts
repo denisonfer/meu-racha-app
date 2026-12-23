@@ -18,8 +18,11 @@ export type TBolinhasReveal = {
 export function useEventBolinhas(rachaId: string, eventId: string) {
   const queryClient = useQueryClient();
   const draw = useMutation({
-    mutationFn: (input: { giverTeamId: string; receiverTeamId: string }) =>
-      rachaApi.drawEventBolinhas({ eventId, ...input }),
+    mutationFn: (input: {
+      giverTeamId: string;
+      receiverTeamId: string;
+      chosen: string[] | null;
+    }) => rachaApi.drawEventBolinhas({ eventId, ...input }),
   });
 
   const applyDrawn = (drawn: TDrawnBolinhas) => {

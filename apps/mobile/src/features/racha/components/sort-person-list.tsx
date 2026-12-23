@@ -68,7 +68,7 @@ export const SortPersonList = ({
   rows,
 }: TSortPersonListProps) => (
   <View style={styles.section}>
-    <View style={styles.titleRow}>
+    <View style={[styles.titleRow, helpTerm && styles.titleRowHelp]}>
       <Text preset="h3" accessibilityRole="header">
         {title}
       </Text>
@@ -86,7 +86,6 @@ export const SortPersonList = ({
           style={[
             styles.row,
             index > 0 && styles.divider,
-            row.isSelected && styles.selected,
             row.isDimmed && styles.dimmed,
           ]}
         >
@@ -129,6 +128,10 @@ export const SortPersonList = ({
               ) : null}
             </View>
           </Pressable>
+          {/* por cima, para não brigar com a divisória nem mover a linha */}
+          {row.isSelected ? (
+            <View pointerEvents="none" style={styles.selected} />
+          ) : null}
           {row.actions.length > 0 ? (
             <View style={styles.actions}>
               {row.actions.map((action) => (
@@ -143,7 +146,9 @@ export const SortPersonList = ({
 );
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: "row", alignItems: "center", marginVertical: -12 },
+  titleRow: { flexDirection: "row", alignItems: "center" },
+  // compensa o alvo de toque da ajuda, mais alto que o título
+  titleRowHelp: { marginVertical: -12 },
   section: { gap: theme.space[8] },
   card: {
     borderRadius: theme.radius.card,
@@ -160,7 +165,17 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   divider: { borderTopWidth: 1, borderTopColor: theme.colors.divider },
-  selected: { backgroundColor: theme.colors.surfaceRaised },
+  // a mesma marca do jogador de linha no cartão do Time
+  selected: {
+    position: "absolute",
+    top: 2,
+    bottom: 2,
+    left: 8,
+    right: 8,
+    borderWidth: 2,
+    borderColor: theme.colors.action,
+    borderRadius: theme.radius.control,
+  },
   identity: {
     flex: 1,
     flexDirection: "row",

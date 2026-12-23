@@ -1,0 +1,84 @@
+appId: app.meuracha
+name: Troca no rascunho e Re-sortear
+---
+- runFlow: subflows/login-swap-draft.yaml
+- extendedWaitUntil:
+    visible: "Times sorteados"
+    timeout: 20000
+- takeScreenshot: 01-proposta
+# marca; outro do mesmo Time passa a marcação; o de outro Time troca
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${DRAFT_A1},.*Time 1.*"
+- tapOn: "${DRAFT_A1},.*Time 1.*"
+- takeScreenshot: 02-marcado-e-esmaecidos
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${DRAFT_A2},.*Time 1.*"
+- tapOn: "${DRAFT_A2},.*Time 1.*"
+- assertNotVisible: "1 TROCA"
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${DRAFT_B1},.*Time 2.*"
+- tapOn: "${DRAFT_B1},.*Time 2.*"
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${DRAFT_A2},.*veio do Time 1.*"
+- takeScreenshot: 03-destaque
+- scrollUntilVisible:
+    element: "1 TROCA"
+    direction: UP
+- takeScreenshot: 04-selo-1-troca
+- tapOn: "Re-sortear"
+- assertVisible: "Re-sortear os Times\\?"
+- waitForAnimationToEnd
+- takeScreenshot: 05-confirmar-resortear
+- tapOn:
+    text: "Voltar"
+    below: "Re-sortear os Times\\?"
+- extendedWaitUntil:
+    visible: "1 TROCA"
+    timeout: 10000
+# trocar de volta conta como outra troca e tira o destaque
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${DRAFT_A2},.*Time 2.*"
+- tapOn: "${DRAFT_A2},.*Time 2.*"
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${DRAFT_B1},.*Time 1.*"
+- tapOn: "${DRAFT_B1},.*Time 1.*"
+- assertNotVisible: ".*veio do Time.*"
+- scrollUntilVisible:
+    element: "2 TROCAS"
+    direction: UP
+# reabrir a folha no mesmo processo às vezes a deixa fora da árvore de acessibilidade
+# (achado A5 do qa-2b-2): reinicia o app, sem limpar a sessão, antes da 2ª abertura
+- launchApp:
+    arguments:
+      RCT_jsLocation: "localhost:8082"
+- openLink: "${DRAFT_LINK}"
+- tapOn:
+    text: "Abrir|Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "2 TROCAS"
+    timeout: 20000
+- tapOn: "Re-sortear"
+- assertVisible: "Re-sortear os Times\\?"
+- waitForAnimationToEnd
+- takeScreenshot: 06-resortear-plural
+- tapOn:
+    text: "Re-sortear"
+    below: "Re-sortear os Times\\?"
+- extendedWaitUntil:
+    notVisible: "2 TROCAS"
+    timeout: 15000
+- assertVisible: "Times sorteados"
+- takeScreenshot: 07-resorteado

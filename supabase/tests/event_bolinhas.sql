@@ -188,8 +188,8 @@ begin
     'RLS ligada e sem acesso direto');
   perform pg_temp.assert_that(
     not has_function_privilege('authenticated', 'private.event_bolinhas_can_pair(uuid,uuid,uuid)', 'execute')
-    and not has_function_privilege('anon', 'public.draw_event_bolinhas(uuid,uuid,uuid)', 'execute')
-    and has_function_privilege('authenticated', 'public.draw_event_bolinhas(uuid,uuid,uuid)', 'execute'),
+    and not has_function_privilege('anon', 'public.draw_event_bolinhas(uuid,uuid,uuid,uuid[])', 'execute')
+    and has_function_privilege('authenticated', 'public.draw_event_bolinhas(uuid,uuid,uuid,uuid[])', 'execute'),
     'grants das funções');
 end $$;
 
@@ -454,6 +454,105 @@ begin
   perform pg_temp.assert_that(
     private.event_sort_published_json(v_e) -> 'last_bolinhas' = 'null'::jsonb,
     'some depois que a Partida começa');
+end $$;
+
+-- ============================================================
+-- 10. "Escolher quem vai": exatamente as vagas, sem bola vermelha
+-- ============================================================
+create function pg_temp.choose_err(p_event uuid, p_giver uuid, p_receiver uuid, p_chosen uuid[]) returns text
+language sql as $$
+  select pg_temp.err(format('select public.draw_event_bolinhas(%L, %L, %L, %L::uuid[])', p_event, p_giver, p_receiver, p_chosen))
+$$;
+
+create function pg_temp.snap(p_event uuid) returns jsonb
+language sql as $$
+  select jsonb_build_object(
+    'players', (select jsonb_agg(to_jsonb(p) order by p.id) from public.event_sort_team_player p where p.event_id = p_event),
+    'bolinhas', (select count(*) from public.event_bolinhas b where b.event_id = p_event),
+    'notes', (select count(*) from public.notification n where n.event_id = p_event)
+  )
+$$;
+
+do $$
+declare
+  v jsonb := pg_temp.scene('b9', array[5, 5, 5, 3, 4]);
+  v_e uuid := (v ->> 'event')::uuid;
+  v_t4 uuid := (v #>> '{teams,3}')::uuid;
+  v_t5 uuid := (v #>> '{teams,4}')::uuid;
+  v_l uuid[] := array(select jsonb_array_elements_text(v #> '{line,4}')::uuid);
+  v_t4_line uuid[] := array(select jsonb_array_elements_text(v #> '{line,3}')::uuid);
+  v_gk uuid := (v #>> '{gk,4}')::uuid;
+  v_before jsonb := pg_temp.snap(v_e);
+  v_r jsonb;
+begin
+  perform pg_temp.assert_that(
+    (select count(*) from pg_proc p where p.oid::regproc::text like '%draw_event_bolinhas') = 1,
+    'uma assinatura só: o app antigo não fica ambíguo');
+
+  perform pg_temp.as_((v ->> 'admin')::uuid);
+  perform pg_temp.assert_that(pg_temp.choose_err(v_e, v_t5, v_t4, v_l[1:2]) = 'not_conductor', 'só o Condutor escolhe');
+  perform pg_temp.as_((v ->> 'owner')::uuid);
+  perform pg_temp.assert_that(pg_temp.choose_err(v_e, v_t5, v_t4, '{}') = 'wrong_choice_count', 'lista vazia');
+  perform pg_temp.assert_that(pg_temp.choose_err(v_e, v_t5, v_t4, v_l[1:1]) = 'wrong_choice_count', 'a menos');
+  perform pg_temp.assert_that(pg_temp.choose_err(v_e, v_t5, v_t4, v_l[1:3]) = 'wrong_choice_count', 'a mais');
+  perform pg_temp.assert_that(pg_temp.choose_err(v_e, v_t5, v_t4, array[v_l[1], v_l[1]]) = 'wrong_choice_count', 'repetido');
+  perform pg_temp.assert_that(pg_temp.choose_err(v_e, v_t5, v_t4, array[v_l[1], v_l[2], v_l[2]]) = 'wrong_choice_count', 'repetido a mais');
+  perform pg_temp.assert_that(pg_temp.choose_err(v_e, v_t5, v_t4, array[v_l[1], null]) = 'wrong_choice_count', 'nulo');
+  perform pg_temp.assert_that(pg_temp.choose_err(v_e, v_t5, v_t4, array[v_l[1], v_t4_line[1]]) = 'player_not_in_team', 'de outro Time');
+  perform pg_temp.assert_that(pg_temp.choose_err(v_e, v_t5, v_t4, array[v_l[1], v_gk]) = 'player_not_in_team', 'goleiro');
+  perform pg_temp.assert_that(pg_temp.snap(v_e) = v_before, 'recusa não muda nada');
+
+  v_r := public.draw_event_bolinhas(v_e, v_t5, v_t4, array[v_l[3], v_l[1]]);
+  perform pg_temp.assert_that(
+    jsonb_array_length(v_r -> 'order') = 2 and not (v_r ->> 'all_move')::boolean
+    and (select bool_and(x ->> 'color' = 'blue' and (x ->> 'person_id')::uuid in (v_l[1], v_l[3]))
+         from jsonb_array_elements(v_r -> 'order') x)
+    and (select count(*) from public.event_bolinhas_ball b where b.bolinhas_id = (v_r ->> 'bolinhas_id')::uuid) = 2,
+    'só bolas azuis, uma por escolhido');
+  perform pg_temp.assert_that(
+    pg_temp.outfield_n(v_t4) = 5 and pg_temp.outfield_n(v_t5) = 2
+    and (select count(*) from public.event_sort_team_player p
+         where p.team_id = v_t4 and p.left_at is null and p.person_id in (v_l[1], v_l[3])) = 2
+    and jsonb_array_length(v_r #> '{published,last_bolinhas,moved}') = 2
+    and (select count(*) from public.notification n
+         where n.event_id = v_e and n.kind = 'team_changed' and n.recipient_id in (v_l[1], v_l[3])) = 2,
+    'os escolhidos vão, com a nota e o Aviso das Bolinhas');
+  perform pg_temp.assert_that(pg_temp.choose_err(v_e, v_t5, v_t4, v_l[2:2]) = 'invalid_pair', 'Time já completo');
+
+  v := pg_temp.scene('b10', array[5, 5, 3, 2]);
+  v_e := (v ->> 'event')::uuid;
+  v_before := pg_temp.snap(v_e);
+  perform pg_temp.as_((v ->> 'owner')::uuid);
+  perform pg_temp.assert_that(
+    pg_temp.choose_err(v_e, (v #>> '{teams,3}')::uuid, (v #>> '{teams,2}')::uuid,
+      array(select jsonb_array_elements_text(v #> '{line,3}')::uuid)) = 'choice_not_allowed'
+    and pg_temp.snap(v_e) = v_before, 'gente igual às vagas: todos vão, sem escolha');
+end $$;
+
+-- ============================================================
+-- 11. Bolinhas depois de uma troca ficam com hora mais nova, mesmo que a transação seja mais velha
+-- ============================================================
+do $$
+declare
+  v jsonb := pg_temp.scene('b11', array[5, 5, 4, 3]);
+  v_e uuid := (v ->> 'event')::uuid;
+  v_t1 uuid := (v #>> '{teams,0}')::uuid;
+  v_t2 uuid := (v #>> '{teams,1}')::uuid;
+  v_r jsonb;
+begin
+  perform pg_temp.as_((v ->> 'owner')::uuid);
+  -- now() é fixo na transação: a troca já grava hora posterior ao now() das Bolinhas
+  perform public.swap_event_sort_players_confirmed(v_e,
+    (v #>> '{line,0,0}')::uuid, v_t1, (v #>> '{line,1,0}')::uuid, v_t2);
+  v_r := pg_temp.draw(v_e, (v #>> '{teams,3}')::uuid, (v #>> '{teams,2}')::uuid) -> 'published';
+  perform pg_temp.assert_that(
+    (v_r #>> '{last_bolinhas,created_at}')::timestamptz > (v_r #>> '{last_swap,created_at}')::timestamptz,
+    'Bolinhas depois da troca');
+  v_r := public.swap_event_sort_players_confirmed(v_e,
+    (v #>> '{line,0,0}')::uuid, v_t2, (v #>> '{line,1,0}')::uuid, v_t1);
+  perform pg_temp.assert_that(
+    (v_r #>> '{last_swap,created_at}')::timestamptz > (v_r #>> '{last_bolinhas,created_at}')::timestamptz,
+    'troca depois das Bolinhas');
 end $$;
 
 rollback;

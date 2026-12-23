@@ -11,6 +11,7 @@ import {
   sortGoalkeeperQueuePosition,
   sortTeamTitle,
 } from "../../utils/racha-messages";
+import { pickNextKeeper } from "../../utils/next-match-keepers";
 import { pendingKeepersKey, type TPendingKeepers } from "./pending-keepers";
 
 export function useMatchGoalkeeperScreen() {
@@ -64,7 +65,7 @@ export function useMatchGoalkeeperScreen() {
           ) ?? {};
         queryClient.setQueryData<TPendingKeepers>(
           pendingKeepersKey(id, eventId),
-          { ...current, [teamId]: personId }
+          pickNextKeeper(current, teamId, personId)
         );
       }
       router.back();

@@ -2,6 +2,7 @@ import {
   teamsOnField,
   type TBolinhasAvailability,
   type TBolinhasTeam,
+  type TSortPlayer,
 } from "@meu-racha/domain";
 import { useLocalSearchParams } from "expo-router";
 import { useEventMatch } from "../../hooks/use-event-match";
@@ -11,7 +12,7 @@ import { useRacha } from "../../hooks/use-racha";
 export type TBolinhasQueueTeam = TBolinhasTeam & {
   // o Sorteio publicado não traz o id do Time; vem da fila da Partida
   teamId: string | null;
-  names: string[];
+  players: TSortPlayer[];
 };
 
 /** Os Times publicados e a fila da Partida, no formato que a tela de escolha lê. */
@@ -35,7 +36,7 @@ export function useBolinhasView() {
       queueOrder: team.queueOrder,
       activeCount: team.players.length,
       teamId: team.teamId,
-      names: team.players.map((player) => player.displayName),
+      players: team.players,
     }));
   // a disponibilidade vem do banco: o botão, a tela e a RPC não divergem
   const availability: TBolinhasAvailability =

@@ -13,7 +13,8 @@ name: Criar racha
     text: "Local"
     index: 1
 - inputText: "Quadra E2E"
-- hideKeyboard
+# sem hideKeyboard: no iOS ele é um arrasto no meio da tela, que cai em cima do botão do
+# rodapé e envia o formulário. O botão já fica visível acima do teclado.
 # o título da tela tem o mesmo nome do botão
 - tapOn:
     text: "Criar racha"

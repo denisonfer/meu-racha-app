@@ -8,6 +8,7 @@ import { eventMatchKey } from "../../hooks/use-event-match";
 import { useEventBolinhas } from "../../hooks/use-event-bolinhas";
 import { eventSortKey } from "../../hooks/use-event-sort";
 import { useOpenEvents } from "../../hooks/use-open-events";
+import { cardOverall, useRachaCards } from "../../hooks/use-racha-cards";
 import {
   BOLINHAS_FULL,
   BOLINHAS_IS_GIVER,
@@ -19,9 +20,20 @@ import {
   bolinhasInBag,
   bolinhasMovedToast,
   bolinhasSpots,
+  leftTeamText,
   sortFailureMessage,
 } from "../../utils/racha-messages";
-import { joinNames } from "../../utils/sort-view";
+import {
+  bolinhasChoice,
+  toggleBolinhasChoice,
+  type TBolinhasChosen,
+} from "../../utils/bolinhas-choice";
+import {
+  joinNames,
+  sortPersonId,
+  sortPositionText,
+} from "../../utils/sort-view";
+import type { TBolinhasChooseProps } from "./bolinhas-choose";
 import { useBolinhasView, type TBolinhasQueueTeam } from "./use-bolinhas-view";
 
 // conduction guarda o nome de quem conduz agora (null: o Evento nem o informou)
@@ -56,6 +68,10 @@ export function useBolinhasScreen() {
   const [receiverNumber, setReceiverNumber] = useState<number | null>(null);
   const [error, setError] = useState<TError | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  // a carta é só visual: sem ela, a mini mostra 40
+  const cardsQuery = useRachaCards(id);
+  const [isChoosing, setIsChoosing] = useState(false);
+  const [marked, setMarked] = useState<TBolinhasChosen[]>([]);
 
   const firstWaiting = queue.find((t) => (t.queueOrder ?? 0) > 2);
   const giver = queue.find((t) => t.teamNumber === giverNumber) ?? null;
@@ -77,14 +93,19 @@ export function useBolinhasScreen() {
     };
   };
 
-  const pickGiver = (teamNumber: number) => {
-    setGiverNumber(teamNumber);
-    setReceiverNumber(null);
+  const stopChoosing = () => {
+    setIsChoosing(false);
+    setMarked([]);
     setError(null);
   };
+  const pickGiver = (teamNumber: number) => {
+    stopChoosing();
+    setGiverNumber(teamNumber);
+    setReceiverNumber(null);
+  };
   const pickReceiver = (teamNumber: number) => {
+    stopChoosing();
     setReceiverNumber(teamNumber);
-    setError(null);
   };
 
   const giverRows: TBolinhasRow[] = giver
@@ -159,10 +180,51 @@ export function useBolinhasScreen() {
           blue: plan.blue,
           red: plan.red,
           allMove: plan.allMove,
-          names: giver.names,
+          names: giver.players.map((player) => player.displayName),
           capacity,
         }
       : null;
+
+  const canChoose = plan !== null && receiver !== null && !plan.allMove;
+  const giverPlayers = (giver?.players ?? []).map((player) => ({
+    id: sortPersonId(player),
+    player,
+  }));
+  const choice = bolinhasChoice(marked, giverPlayers, spots);
+
+  const buildChoose = (): TBolinhasChooseProps | null => {
+    // se as vagas mudaram e agora todos vão, não há o que escolher
+    if (!isChoosing || !canChoose || !giver || !receiver) return null;
+    return {
+      giverNumber: giver.teamNumber,
+      receiverNumber: receiver.teamNumber,
+      chosenCount: choice.chosen.length,
+      spots,
+      people: giverPlayers.map(({ id: personId, player }) => {
+        const isChecked = choice.chosen.some((item) => item.id === personId);
+        return {
+          key: personId,
+          name: player.displayName,
+          detail: sortPositionText(player),
+          photoUrl: player.photoUrl,
+          overall: cardOverall(cardsQuery.data, player.profileId),
+          isChecked,
+          isDisabled: isBusy || (choice.isFull && !isChecked),
+          onChange: () => {
+            setError(null);
+            setMarked(
+              toggleBolinhasChoice(
+                choice.chosen,
+                { id: personId, name: player.displayName },
+                spots
+              )
+            );
+          },
+        };
+      }),
+    };
+  };
+  const choose = buildChoose();
 
   const refreshTeams = () => {
     void queryClient.invalidateQueries({ queryKey: eventSortKey(id, eventId) });
@@ -171,7 +233,8 @@ export function useBolinhasScreen() {
     });
   };
 
-  const draw = async () => {
+  // null: o saco sorteia
+  const draw = async (chosen: string[] | null) => {
     if (!giver || !receiver || isBusy) return;
     setError(null);
     // sem o id do Time na fila da Partida a escolha já ficou velha: relê e pede de novo
@@ -187,8 +250,10 @@ export function useBolinhasScreen() {
       const drawn = await drawBolinhas({
         giverTeamId: giver.teamId,
         receiverTeamId: receiver.teamId,
+        chosen,
       });
-      if (drawn.allMove) {
+      // escolhidos vão como no "todos vão": o banco responde allMove false para eles
+      if (drawn.allMove || chosen) {
         const names = drawn.order.map((pick) => pick.displayName);
         showToast(
           bolinhasMovedToast(
@@ -220,15 +285,28 @@ export function useBolinhasScreen() {
           null;
         refreshTeams();
         setError({ kind: "conduction", conductorName: conductor });
-      } else if (code === "invalid_pair") {
+      } else if (code === "player_not_in_team") {
+        // a recarga mostra quem saiu; se ninguém marcado saiu, fica o texto geral
+        await queryClient.refetchQueries({
+          queryKey: eventSortKey(id, eventId),
+          exact: true,
+        });
+        setError({ kind: "other", message: sortFailureMessage(caught) });
+      } else if (
+        ["invalid_pair", "wrong_choice_count", "choice_not_allowed"].includes(
+          code
+        )
+      ) {
         refreshTeams();
+        setIsChoosing(false);
+        setMarked([]);
         setGiverNumber(null);
         setReceiverNumber(null);
         setError({ kind: "changed" });
       } else {
         setError({ kind: "other", message: sortFailureMessage(caught) });
       }
-    } finally {
+      // só no erro: no sucesso a tela sai, e destravar antes mostraria os Times já mudados
       setIsBusy(false);
     }
   };
@@ -236,11 +314,17 @@ export function useBolinhasScreen() {
   const primary =
     error?.kind === "conduction"
       ? { isDisabled: false, onPress: () => router.back() }
-      : { isDisabled: summary === null, onPress: () => void draw() };
+      : choose
+        ? {
+            isDisabled: !choice.isComplete,
+            onPress: () => void draw(choice.chosen.map((item) => item.id)),
+          }
+        : { isDisabled: summary === null, onPress: () => void draw(null) };
 
   return {
     isLoading,
     rachaName,
+    capacity,
     availability,
     giverRows,
     receiverRows,
@@ -251,6 +335,20 @@ export function useBolinhasScreen() {
       setError(null);
     },
     summary,
+    choose,
+    onChoose:
+      canChoose && error?.kind !== "conduction"
+        ? () => {
+            setError(null);
+            setIsChoosing(true);
+          }
+        : null,
+    onStopChoosing: stopChoosing,
+    // enviando, os escolhidos saem do Time pela própria mudança
+    choiceLostText:
+      choose && choice.missing && giver && !isBusy
+        ? leftTeamText(choice.missing.name, giver.teamNumber)
+        : null,
     error,
     isBusy,
     primary,

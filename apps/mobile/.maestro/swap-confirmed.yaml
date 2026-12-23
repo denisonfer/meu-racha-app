@@ -1,0 +1,159 @@
+appId: app.meuracha
+name: Trocar confirmados, Partida aberta, Escolher quem vai e rodízio
+---
+- runFlow: subflows/login-swap-conf.yaml
+- extendedWaitUntil:
+    visible: "Sorteio confirmado"
+    timeout: 20000
+- takeScreenshot: 10-times-confirmados
+
+# linha: dois com conta
+- tapOn: "Trocar jogadores"
+- extendedWaitUntil:
+    visible: "Toque em um jogador e depois em outro.*"
+    timeout: 15000
+- takeScreenshot: 11-tela-trocar
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${CONF_A1},.*Time 1.*"
+- tapOn: "${CONF_A1},.*Time 1.*"
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${CONF_B1},.*Time 2.*"
+- tapOn: "${CONF_B1},.*Time 2.*"
+- assertVisible: "${CONF_A1} \\(Time 1\\) ↔\\uFE0E ${CONF_B1} \\(Time 2\\)"
+- assertVisible: "Os dois vão ser avisados."
+- takeScreenshot: 12-rodape-linha
+- tapOn: "Confirmar troca"
+- extendedWaitUntil:
+    visible: "${CONF_A1} e ${CONF_B1} trocaram de Time."
+    timeout: 15000
+- takeScreenshot: 13-toast
+- assertVisible: "Troca · ${CONF_A1} foi para o Time 2 e ${CONF_B1} para o Time 1.*"
+- assertVisible: ".*Equilíbrio do Sorteio, antes de 1 troca.*"
+- takeScreenshot: 14-nota-e-rotulo
+
+# Avulso: só o outro é avisado
+- tapOn: "Trocar jogadores"
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "Zito,.*Time 1.*"
+- tapOn: "Zito,.*Time 1.*"
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${CONF_B2},.*Time 2.*"
+- tapOn: "${CONF_B2},.*Time 2.*"
+- assertVisible: "${CONF_B2} vai ser avisado."
+- takeScreenshot: 15-rodape-avulso
+- tapOn: "Confirmar troca"
+- extendedWaitUntil:
+    visible: "Sorteio confirmado"
+    timeout: 15000
+
+# rodízio: 1º e 3º da fila, sem Aviso
+- tapOn: "Trocar jogadores"
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${CONF_Q1}, .* 1"
+- tapOn: "${CONF_Q1}, .* 1"
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${CONF_Q3}, .* 3"
+- tapOn: "${CONF_Q3}, .* 3"
+- assertVisible: "${CONF_Q1} \\(1º da fila\\) ↔\\uFE0E ${CONF_Q3} \\(3º da fila\\)"
+- assertNotVisible: ".*avisad.*"
+- takeScreenshot: 16-rodape-goleiros
+- tapOn: "Confirmar troca"
+- extendedWaitUntil:
+    visible: "${CONF_Q1} e ${CONF_Q3} trocaram de lugar."
+    timeout: 15000
+# goleiro não entra na nota nem na contagem
+- assertVisible: ".*antes de 2 trocas.*"
+
+# Bolinhas escolhidas: Time 3 cede para o Time 4 (2 vagas)
+- tapOn: "Bolinhas"
+- extendedWaitUntil:
+    visible: "Quem cede"
+    timeout: 15000
+- tapOn: ".*Time 3.*4 bolinhas.*"
+- tapOn: ".*Time 4.*2 vagas.*"
+- takeScreenshot: 17-bolinhas-resumo
+- tapOn: "Escolher quem vai"
+- assertVisible: "0 de 2"
+- takeScreenshot: 18-escolher-vazio
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${CONF_C1},.*Time 3"
+- tapOn: "${CONF_C1},.*Time 3"
+- runFlow:
+    file: subflows/find-person.yaml
+    env:
+      PERSON: "${CONF_C2},.*Time 3"
+- tapOn: "${CONF_C2},.*Time 3"
+- takeScreenshot: 19-escolher-completo
+- tapOn: "Mover jogadores"
+- extendedWaitUntil:
+    visible: "(${CONF_C1} e ${CONF_C2}|${CONF_C2} e ${CONF_C1}) foram para o Time 4."
+    timeout: 15000
+- assertNotVisible: "Troca ·.*"
+- takeScreenshot: 20-nota-bolinhas
+
+# rodízio antes do Iniciar: pôr no Time 1 o goleiro previsto para o Time 2 (agora o 2º da fila)
+- tapOn: "Ver partida"
+- extendedWaitUntil:
+    visible: "Iniciar"
+    timeout: 15000
+- takeScreenshot: 21-proxima-partida
+- tapOn: "Trocar goleiro do Time 1"
+- waitForAnimationToEnd
+- takeScreenshot: 22-folha-goleiro
+# o previsto do Time 2, dentro da folha (o nome também está na tela por baixo)
+- tapOn:
+    text: ".*${CONF_Q2}.*"
+    below: "Trocar goleiro"
+- extendedWaitUntil:
+    visible: "Iniciar"
+    timeout: 15000
+- assertVisible: ".*${CONF_Q2}.*"
+- assertVisible: ".*${CONF_Q3}.*"
+- takeScreenshot: 23-goleiros-trocados-de-lado
+- tapOn: "Iniciar"
+- extendedWaitUntil:
+    visible: "Encerrar"
+    timeout: 15000
+- takeScreenshot: 24-partida-1
+
+# com Partida aberta, o botão trava
+- openLink: "${CONF_LINK}"
+- tapOn:
+    text: "Abrir|Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "Termine a Partida para trocar jogadores."
+    timeout: 20000
+- takeScreenshot: 25-botao-travado
+
+- tapOn: "Ver partida"
+- tapOn: "Encerrar"
+- waitForAnimationToEnd
+- takeScreenshot: 26a-folha-encerrar
+- tapOn:
+    text: "Confirmar"
+    below: "Encerrar partida\\?"
+# a segunda Partida do rodízio abre
+- extendedWaitUntil:
+    visible: "Iniciar"
+    timeout: 15000
+- takeScreenshot: 26-proxima-2
+- tapOn: "Iniciar"
+- extendedWaitUntil:
+    visible: "Encerrar"
+    timeout: 15000
+- takeScreenshot: 27-partida-2

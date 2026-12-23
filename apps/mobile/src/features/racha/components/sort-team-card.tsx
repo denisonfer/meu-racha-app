@@ -15,6 +15,15 @@ export type TSortRowAction = {
   isDisabled: boolean;
 };
 
+/** Troca manual: o toque no item escolhe quem troca. */
+export type TSortPersonSwap = {
+  isSelected: boolean;
+  // esmaecido ainda recebe o toque, que passa a marcação para ele
+  isDimmed: boolean;
+  isDisabled: boolean;
+  onPress: () => void;
+};
+
 export type TSortTeamCardPerson = {
   key: string;
   name: string;
@@ -22,13 +31,14 @@ export type TSortTeamCardPerson = {
   overall: number;
   // vazio para o Goleiro
   detail: string;
-  // Bolinhas: quem acabou de chegar ao Time fica em destaque
+  // quem acabou de chegar ao Time, pelas Bolinhas ou por troca, fica em destaque
   isHighlighted?: boolean;
   stars: number | null;
   isSuperStar: boolean;
   isGoalkeeper: boolean;
   accessibilityLabel: string;
   action: TSortRowAction | null;
+  swap?: TSortPersonSwap;
 };
 
 export type TSortTeamCardProps = {
@@ -51,49 +61,80 @@ export type TSortTeamCardProps = {
   goalkeeper: TSortTeamCardPerson | null;
 };
 
-const PersonRow = ({ person }: { person: TSortTeamCardPerson }) => (
-  <View style={[styles.person, person.isHighlighted && styles.highlighted]}>
-    <View
-      accessible
-      accessibilityLabel={person.accessibilityLabel}
-      style={styles.identity}
-    >
-      <PlayerCardMini
-        width={44}
-        overall={person.overall}
-        initials={initialsOf(person.name)}
-        photoUri={person.photoUrl}
-      />
-      <View style={styles.info}>
-        <View style={styles.nameRow}>
-          <Text style={styles.name} numberOfLines={1}>
-            {person.name}
-          </Text>
-          {person.isSuperStar ? (
-            <View style={styles.superChip}>
-              <Text style={styles.superChipLabel}>SUPER</Text>
-            </View>
-          ) : null}
-        </View>
-        {person.detail ? (
-          <Text
-            preset="caption"
-            color={person.isHighlighted ? "action" : "muted"}
-            style={styles.detail}
-          >
-            {person.detail}
-          </Text>
+const PersonIdentity = ({ person }: { person: TSortTeamCardPerson }) => (
+  <>
+    <PlayerCardMini
+      width={44}
+      overall={person.overall}
+      initials={initialsOf(person.name)}
+      photoUri={person.photoUrl}
+    />
+    <View style={styles.info}>
+      <View style={styles.nameRow}>
+        <Text style={styles.name} numberOfLines={1}>
+          {person.name}
+        </Text>
+        {person.isSuperStar ? (
+          <View style={styles.superChip}>
+            <Text style={styles.superChipLabel}>SUPER</Text>
+          </View>
         ) : null}
       </View>
-      {person.isGoalkeeper ? (
-        <Text style={styles.gol}>GOL</Text>
-      ) : person.stars !== null ? (
-        <View style={styles.stars}>
-          <Text style={styles.starsNumber}>{person.stars}</Text>
-          <Icon name="star" size={16} color="action" fill="action" />
-        </View>
+      {person.detail ? (
+        <Text
+          preset="caption"
+          color={person.isHighlighted ? "action" : "muted"}
+          style={styles.detail}
+        >
+          {person.detail}
+        </Text>
       ) : null}
     </View>
+    {person.isGoalkeeper ? (
+      <Text style={styles.gol}>GOL</Text>
+    ) : person.stars !== null ? (
+      <View style={styles.stars}>
+        <Text style={styles.starsNumber}>{person.stars}</Text>
+        <Icon name="star" size={16} color="action" fill="action" />
+      </View>
+    ) : null}
+  </>
+);
+
+const PersonRow = ({ person }: { person: TSortTeamCardPerson }) => (
+  <View
+    style={[
+      styles.person,
+      person.isHighlighted && styles.highlighted,
+      person.swap && styles.swappable,
+      person.swap?.isSelected && styles.selected,
+      person.swap?.isDimmed && styles.dimmed,
+    ]}
+  >
+    {person.swap ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={person.accessibilityLabel}
+        accessibilityState={{
+          selected: person.swap.isSelected,
+          disabled: person.swap.isDimmed || person.swap.isDisabled,
+        }}
+        onPress={person.swap.onPress}
+        // undefined, e não false: a prop sobrescreveria o disabled do esmaecido
+        disabled={person.swap.isDisabled || undefined}
+        style={styles.identity}
+      >
+        <PersonIdentity person={person} />
+      </Pressable>
+    ) : (
+      <View
+        accessible
+        accessibilityLabel={person.accessibilityLabel}
+        style={styles.identity}
+      >
+        <PersonIdentity person={person} />
+      </View>
+    )}
     {person.action ? (
       <Pressable
         onPress={person.action.onPress}
@@ -238,6 +279,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    minHeight: theme.minTouch,
     minWidth: 0,
   },
   info: { flex: 1, minWidth: 0 },
@@ -255,6 +297,16 @@ const styles = StyleSheet.create({
     marginHorizontal: -8,
     paddingHorizontal: 8,
   },
+  // a borda existe sempre, transparente, para o item não pular ao ser marcado
+  swappable: {
+    marginHorizontal: -8,
+    paddingHorizontal: 6,
+    borderWidth: 2,
+    borderColor: "transparent",
+    borderRadius: theme.radius.control,
+  },
+  selected: { borderColor: theme.colors.action },
+  dimmed: { opacity: 0.55 },
   stars: { flexDirection: "row", alignItems: "center", gap: 3 },
   starsNumber: {
     ...theme.text.stat,
