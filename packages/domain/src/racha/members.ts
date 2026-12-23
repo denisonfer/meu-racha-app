@@ -14,6 +14,8 @@ export function formatPlaysAs(
   const positions = [primary, secondary]
     .filter((position): position is TPosition => position !== null)
     .map((position) => roleBadge("OUTFIELD", position));
+  // depois do Sorteio, quem ficou fora dos Times vem só com Linha
+  if (positions.length === 0) return "Linha";
   return `Linha · ${positions.join(" / ")}`;
 }
 
@@ -35,7 +37,7 @@ export type TPositionGroup<T, K extends string = TPositionGroupKey> = {
 };
 export type TPositionGroupDef<K extends string> = { key: K; label: string };
 
-const GROUPS: TPositionGroupDef<TPositionGroupKey>[] = [
+export const ZONE_GROUPS: TPositionGroupDef<TPositionGroupKey>[] = [
   { key: "GOALKEEPER", label: "Goleiros" },
   { key: "DEFENDER", label: "Defensores" },
   { key: "MIDFIELDER", label: "Meias" },
@@ -83,7 +85,7 @@ export function groupMembersByPosition<
 ): TPositionGroup<T, K>[];
 export function groupMembersByPosition(
   members: TZoneGrouped[],
-  groups: readonly TPositionGroupDef<string>[] = GROUPS,
+  groups: readonly TPositionGroupDef<string>[] = ZONE_GROUPS,
   keyOf: (member: TZoneGrouped) => string = zoneKeyOf
 ): TPositionGroup<TZoneGrouped, string>[] {
   const sorted = [...members].sort((a, b) =>

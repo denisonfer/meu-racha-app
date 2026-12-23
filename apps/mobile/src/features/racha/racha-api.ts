@@ -44,9 +44,8 @@ import {
   TInviteStatus,
   TJoinRequest,
   TMyJoinRequest,
-  TMyPositions,
-  TMemberRole,
   TMemberUpdate,
+  TMemberUpdateResult,
   TMyRacha,
   TMyRachaEvent,
   TOpenEvent,
@@ -67,6 +66,7 @@ import {
   TReceiptStatus,
   TReminderHours,
 } from "./racha-types";
+import type { TPositionValues } from "./utils/position-schema";
 import { attendancePaymentNote } from "./utils/racha-messages";
 import { reminderHoursFromDb, reminderHoursToDb } from "./utils/reminder-hours";
 
@@ -118,6 +118,8 @@ const RAISE_EXCEPTION_CODES = [
   "use_return",
   "not_left",
   "payments_not_reviewed",
+  "position_required",
+  "position_invalid",
   "position_detail_required",
   "position_detail_mismatch",
   "match_open",
@@ -140,6 +142,7 @@ const RAISE_EXCEPTION_CODES = [
   "nobody_to_nudge",
   "event_started",
   "invalid_reminder_hours",
+  "payment_exempt",
   "receipt_unavailable",
   "receipt_event_closed",
   "receipt_event_free",
@@ -194,6 +197,23 @@ function positionDetailArgs(
   return {
     ...(primary ? { p_primary_position_detail: primary } : {}),
     ...(secondary ? { p_secondary_position_detail: secondary } : {}),
+  };
+}
+
+// o grupo inteiro; nulo fica ausente porque o banco já trata a falta como nulo
+function positionArgs(position: TPositionValues) {
+  return {
+    p_plays_as: position.playsAs,
+    ...(position.primaryPosition
+      ? { p_primary_position: position.primaryPosition }
+      : {}),
+    ...(position.secondaryPosition
+      ? { p_secondary_position: position.secondaryPosition }
+      : {}),
+    ...positionDetailArgs(
+      position.primaryPositionDetail,
+      position.secondaryPositionDetail
+    ),
   };
 }
 
@@ -306,7 +326,8 @@ async function createRacha(
   name: string,
   place: string,
   rules: TRachaRules,
-  minAge: number | null
+  minAge: number | null,
+  position: TPositionValues
 ): Promise<TCreatedRacha> {
   const { data, error, status } = await supabase.rpc("create_racha", {
     p_name: name,
@@ -324,6 +345,7 @@ async function createRacha(
     p_sort_by_arrival: rules.sortByArrival,
     p_yellow_card_mode: rules.yellowCardMode,
     p_yellow_out_min: rules.yellowOutMin,
+    ...positionArgs(position),
   });
   if (error) {
     throwYellowCheckViolation(error);
@@ -431,30 +453,18 @@ async function getInvite(code: string): Promise<TInvite | null> {
   };
 }
 
-// as zonas que a Solicitação copia do Perfil; a subdivisão é escolhida em cima delas
-async function getMyPositions(userId: string): Promise<TMyPositions> {
-  const { data, error, status } = await supabase
-    .from("profile")
-    .select("plays_as, primary_position, secondary_position")
-    .eq("id", userId)
-    .single();
-  if (error) throw toCodedError(error, status);
-  return {
-    playsAs: data.plays_as,
-    primaryPosition: data.primary_position,
-    secondaryPosition: data.secondary_position,
-  };
-}
-
-// o gatilho do banco decide se o Racha pede subdivisão e se ela combina com o Perfil
+// o gatilho do banco valida a posição e decide se o Racha pede subdivisão
 async function requestJoin(
   rachaId: string,
-  details: TPositionDetails = { primary: null, secondary: null }
+  position: TPositionValues
 ): Promise<void> {
   const { error, status } = await supabase.from("join_request").insert({
     racha_id: rachaId,
-    primary_position_detail: details.primary,
-    secondary_position_detail: details.secondary,
+    plays_as: position.playsAs,
+    primary_position: position.primaryPosition,
+    secondary_position: position.secondaryPosition,
+    primary_position_detail: position.primaryPositionDetail,
+    secondary_position_detail: position.secondaryPositionDetail,
   });
   if (error) {
     if (error.code === "23505") throw new Error("already_requested");
@@ -494,23 +504,27 @@ async function listJoinRequests(rachaId: string): Promise<TJoinRequest[]> {
     displayName: row.display_name,
     photoUrl: toPhotoUrl(row.avatar_path),
     age: row.age,
-    // o tipo gerado diz not-null; o Goleiro vem sem posição
-    primaryPosition: row.primary_position,
-    secondaryPosition: row.secondary_position,
     playsAs: row.plays_as,
+    // o tipo gerado diz not-null; o Goleiro vem sem posição, e pedido antigo sem subdivisão
+    primaryPosition: row.primary_position ?? null,
+    secondaryPosition: row.secondary_position ?? null,
+    primaryPositionDetail: row.primary_position_detail ?? null,
+    secondaryPositionDetail: row.secondary_position_detail ?? null,
   }));
 }
 
 async function approveJoinRequest(
   requestId: string,
   stars: number | null,
-  isSuperStar: boolean
+  isSuperStar: boolean,
+  details: TPositionDetails
 ): Promise<void> {
   const { error, status } = await supabase.rpc("approve_join_request", {
     p_request_id: requestId,
     // null pro Goleiro; o tipo gerado diz number
     p_stars: stars as number,
     p_super_star: isSuperStar,
+    ...positionDetailArgs(details.primary, details.secondary),
   });
   if (error) throw toCodedError(error, status);
 }
@@ -648,6 +662,7 @@ async function listOpenEvents(rachaId: string): Promise<TOpenEvent[]> {
     price: row.price ?? null,
     spotLimit: row.spot_limit ?? null,
     payerTarget: row.payer_target ?? null,
+    goalkeeperPays: row.goalkeeper_pays,
     // o tipo gerado diz string; só Dono e Admin recebem, e sem chave vem null
     pixKey: row.pix_key ?? null,
     pixKeyHolder: row.pix_key_holder ?? null,
@@ -1206,17 +1221,30 @@ async function updateMember(
   rachaId: string,
   profileId: string,
   update: TMemberUpdate
-): Promise<void> {
-  const { error, status } = await supabase.rpc("update_member", {
+): Promise<TMemberUpdateResult> {
+  // campo ausente = não mudou: não desfaz a edição de outra pessoa
+  const { data, error, status } = await supabase.rpc("update_member", {
     p_racha_id: rachaId,
     p_profile_id: profileId,
-    // null pro Goleiro; o tipo gerado diz number
-    p_stars: update.stars as number,
-    p_super_star: update.isSuperStar,
-    // null mantém o Cargo; o tipo gerado diz obrigatório
-    p_role: update.role as TMemberRole,
+    ...(update.stars === undefined ? {} : { p_stars: update.stars }),
+    ...(update.isSuperStar === undefined
+      ? {}
+      : { p_super_star: update.isSuperStar }),
+    ...(update.role === undefined ? {} : { p_role: update.role }),
+    ...(update.position ? positionArgs(update.position) : {}),
   });
   if (error) throw toCodedError(error, status);
+
+  const row = data as {
+    previous_status: string | null;
+    new_status: string | null;
+    teams_published: boolean;
+  };
+  return {
+    previousStatus: toAttendanceStatus(row.previous_status),
+    newStatus: toAttendanceStatus(row.new_status),
+    teamsPublished: row.teams_published,
+  };
 }
 
 async function expelMember(rachaId: string, profileId: string): Promise<void> {
@@ -1805,7 +1833,6 @@ export const rachaApi = {
   listMyRachas,
   getRacha,
   getInvite,
-  getMyPositions,
   requestJoin,
   cancelJoinRequest,
   listMyJoinRequests,

@@ -16,7 +16,8 @@ var NOTIFICATION_KINDS = [
   "credit_created",
   "presence_reminder",
   "receipt_queued",
-  "receipt_rejected"
+  "receipt_rejected",
+  "attendance_changed"
 ];
 var NOTIFICATION_TARGETS = [
   "available",
@@ -26,6 +27,10 @@ var NOTIFICATION_TARGETS = [
   "event_finished"
 ];
 var NOTIFICATION_ROLES = ["ADMIN", "PLAYER"];
+var NOTIFICATION_ATTENDANCE_STATUSES = [
+  "confirmed",
+  "waitlisted"
+];
 var NOTIFICATION_RESOLUTION_STATUSES = [
   "approved",
   "refused"
@@ -107,6 +112,9 @@ function payload(value) {
     parsed.receiptId = str(raw.receipt_id);
   if ("player_name" in raw)
     parsed.playerName = str(raw.player_name);
+  if ("status" in raw) {
+    parsed.attendanceStatus = oneOf(raw.status, NOTIFICATION_ATTENDANCE_STATUSES);
+  }
   if ("change" in raw)
     parsed.change = change(raw.change);
   return parsed;
@@ -290,6 +298,13 @@ function notificationText(n) {
       return `${actor(n.actorName)} assumiu a condução`;
     case "waitlist_promoted":
       return `Abriu vaga: sua Presença no ${civilPhrase(n.payload.eventDate)} está confirmada`;
+    case "attendance_changed": {
+      const { attendanceStatus, eventDate } = n.payload;
+      if (!attendanceStatus)
+        throw invalid2();
+      const change = attendanceStatus === "waitlisted" ? "Lista de espera" : "Presença confirmada";
+      return `Sua posição mudou: ${change} no ${civilPhrase(eventDate)}`;
+    }
     case "credit_created":
       return credit(n.payload);
     case "presence_reminder": {

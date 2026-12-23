@@ -1,4 +1,4 @@
-import { formatAge, formatPlaysAs, isBelowMinAge } from "@meu-racha/domain";
+import { formatAge, isBelowMinAge } from "@meu-racha/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useEffectEvent } from "react";
@@ -9,6 +9,7 @@ import { useHasRachaAccess } from "../../hooks/use-has-racha-access";
 import { rachaKey, useRacha } from "../../hooks/use-racha";
 import { useRachaJoinRequests } from "../../hooks/use-racha-join-requests";
 import { useRefuseJoinRequest } from "../../hooks/use-refuse-join-request";
+import { joinPositionText } from "../../utils/position-detail-view";
 import {
   JOIN_REQUEST_ACTION_FAILED,
   JOIN_REQUEST_ALREADY_RESOLVED,
@@ -63,11 +64,7 @@ export function useJoinRequestsScreen() {
   const minAge = racha?.minAge ?? null;
   const requests = (requestsQuery.data ?? []).map((request) => {
     const ageText = formatAge(request.age, minAge);
-    const playsAsText = formatPlaysAs(
-      request.playsAs,
-      request.primaryPosition,
-      request.secondaryPosition
-    );
+    const playsAsText = joinPositionText(request);
     return {
       id: request.id,
       name: request.displayName,

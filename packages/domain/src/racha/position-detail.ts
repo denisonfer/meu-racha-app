@@ -80,8 +80,8 @@ export function positionDetailFits(
 
 export type TLayerGroupKey = "GOALKEEPER" | TPositionLayer | "PENDING";
 
-// Presença e cards de Time em Evento 8+. DEFENDER e MIDFIELDER só aparecem
-// como camada em Time 3–7, que não agrupa por aqui; ficam para não perder ninguém.
+// Presença em Evento 8+ (em 3–7 ela agrupa por ZONE_GROUPS) e cards de Time em
+// qualquer tamanho: é nos cards de 3–7 que DEFENDER e MIDFIELDER aparecem.
 export const LAYER_GROUPS: { key: TLayerGroupKey; label: string }[] = [
   { key: "GOALKEEPER", label: "Goleiros" },
   { key: "CENTER_BACK", label: "Zagueiros" },

@@ -187,7 +187,8 @@ begin
   perform pg_temp.as_(v_u);
   select c.id into v_id from public.create_racha(
     'Prova Amarelo A', 5::smallint, 'WINNER_STAYS', 2::smallint, 'BOTH_OUT',
-    'TEAM_ORDER', false, 'Quadra', 10::smallint, null
+    'TEAM_ORDER', false, 'Quadra', 10::smallint, null,
+    p_plays_as => 'OUTFIELD', p_primary_position => 'ANY'
   ) c;
   select * into v_r from public.racha r where r.id = v_id;
   perform pg_temp.assert_that(
@@ -203,7 +204,8 @@ begin
   perform pg_temp.as_(v_u);
   select c.id into v_id from public.create_racha(
     'Prova Amarelo B', 5::smallint, 'WINNER_STAYS', 2::smallint, 'BOTH_OUT',
-    'TEAM_ORDER', false, 'Quadra', null, null, 'mark', 7::smallint
+    'TEAM_ORDER', false, 'Quadra', null, null, 'mark', 7::smallint,
+    p_plays_as => 'OUTFIELD', p_primary_position => 'ANY'
   ) c;
   select * into v_r from public.racha r where r.id = v_id;
   perform pg_temp.assert_that(

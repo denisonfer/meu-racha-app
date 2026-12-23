@@ -81,7 +81,7 @@ begin
     and pg_temp.err('select public.register_push_token(''ExponentPushToken[vivo]'', ''ios'')') = 'ok'
     and pg_temp.err(format('select public.block_profile(%L)', v_target)) = 'ok'
     and pg_temp.err(format('select public.report_content(''profile'', %L, ''other'', null)', v_target)) = 'ok'
-    and pg_temp.err('select (public.create_racha(''Racha Vivo'', 3::smallint, ''WINNER_STAYS'', 2::smallint, ''BOTH_OUT'', ''TEAM_ORDER'', false, ''Quadra'')).id is not null') = 'ok',
+    and pg_temp.err('select (public.create_racha(''Racha Vivo'', 3::smallint, ''WINNER_STAYS'', 2::smallint, ''BOTH_OUT'', ''TEAM_ORDER'', false, ''Quadra'', p_plays_as => ''GOALKEEPER'')).id is not null') = 'ok',
     'controle: conta viva opera'
   );
   perform pg_temp.join(v_racha, v_gone, 'PLAYER');
@@ -92,7 +92,7 @@ begin
   -- JWT antigo: o sub continua setado.
   select count(*) into v_before from public.racha;
   perform pg_temp.assert_that(
-    pg_temp.err('select (public.create_racha(''Racha Fantasma'', 3::smallint, ''WINNER_STAYS'', 2::smallint, ''BOTH_OUT'', ''TEAM_ORDER'', false, ''Quadra'')).id') like '%not_authenticated%'
+    pg_temp.err('select (public.create_racha(''Racha Fantasma'', 3::smallint, ''WINNER_STAYS'', 2::smallint, ''BOTH_OUT'', ''TEAM_ORDER'', false, ''Quadra'', p_plays_as => ''GOALKEEPER'')).id') like '%not_authenticated%'
     and (select count(*) from public.racha) = v_before,
     'conta apagada não cria Racha'
   );
@@ -122,7 +122,7 @@ begin
   set local role authenticated;
   perform pg_temp.assert_that(
     pg_temp.err(format(
-      'insert into public.join_request (racha_id) values (%L)', v_racha
+      'insert into public.join_request (racha_id, plays_as) values (%L, ''GOALKEEPER'')', v_racha
     )) like '%row-level security%',
     'conta apagada não entra na fila de Solicitações'
   );
@@ -144,7 +144,7 @@ begin
   set local role authenticated;
   perform pg_temp.assert_that(
     pg_temp.err(format(
-      'insert into public.join_request (racha_id) values (%L)', v_racha
+      'insert into public.join_request (racha_id, plays_as) values (%L, ''GOALKEEPER'')', v_racha
     )) = 'ok',
     'controle: conta viva pede entrada'
   );
@@ -191,7 +191,7 @@ begin
 
   -- Pedido recusado pelo Admin: o nome dele fica no retrato da resolução do Dono.
   perform pg_temp.as_(v_asker2);
-  insert into public.join_request (racha_id, profile_id) values (v_racha, v_asker2)
+  insert into public.join_request (racha_id, profile_id, plays_as) values (v_racha, v_asker2, 'GOALKEEPER')
   returning id into v_req2;
   perform pg_temp.as_(v_admin);
   perform public.refuse_join_request(v_req2);
@@ -206,7 +206,7 @@ begin
 
   -- Pedido que o pedinte apagará a conta: Aviso do Dono traz o nome dele.
   perform pg_temp.as_(v_asker);
-  insert into public.join_request (racha_id, profile_id) values (v_racha, v_asker)
+  insert into public.join_request (racha_id, profile_id, plays_as) values (v_racha, v_asker, 'GOALKEEPER')
   returning id into v_req;
   perform pg_temp.assert_that(
     (select n.actor_name from public.notification n

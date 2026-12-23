@@ -245,7 +245,7 @@ begin
   update public.event set conductor_id = v_me where id = v_event_b;
 
   -- Pedido pendente num Racha de que não é Membro.
-  insert into public.join_request (racha_id, profile_id) values ((vc ->> 'racha')::uuid, v_me);
+  insert into public.join_request (racha_id, profile_id, plays_as) values ((vc ->> 'racha')::uuid, v_me, 'GOALKEEPER');
 
   insert into public.push_token (token, profile_id, platform)
   values ('ExponentPushToken[apagar]', v_me, 'ios');
@@ -298,8 +298,6 @@ begin
         and p.display_name = 'Conta apagada'
         and p.avatar_path is null
         and p.birth_date is null
-        and p.primary_position is null
-        and p.secondary_position is null
         and p.anonymized_at is not null
     ),
     'o Perfil fica anonimizado'

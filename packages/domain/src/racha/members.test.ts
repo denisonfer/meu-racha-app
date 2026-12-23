@@ -18,6 +18,10 @@ import {
 } from "./position-detail";
 
 describe("formatPlaysAs", () => {
+  test("Linha sem Posição não deixa separador solto", () => {
+    expect(formatPlaysAs("OUTFIELD", null, null)).toBe("Linha");
+  });
+
   test("returns 'Gol' for goalkeeper", () => {
     expect(formatPlaysAs("GOALKEEPER", null, null)).toBe("Gol");
   });

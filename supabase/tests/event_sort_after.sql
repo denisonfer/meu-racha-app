@@ -441,7 +441,7 @@ begin
   perform public.include_event_sort_member(v_e, v_l[11]);
   perform pg_temp.assert_that(pg_temp.team_of(v_e, v_l[11]) = 4, 'Inclusão vai para o incompleto mais atrás (Time 4), não para o da frente');
 
-  -- Volta: mesmo destino da Inclusão, sem retorno ao Time antigo; dado atual na entrada
+  -- Volta: mesmo destino da Inclusão, sem retorno ao Time antigo; volta com os dados do Sorteio (spec de 23/12, critério 19)
   perform pg_temp.assert_that(pg_temp.err(format('select public.return_event_sort_player(%L, %L)', v_e, v_l[2])) = 'not_left', 'Volta de quem não saiu');
   perform pg_temp.assert_that(pg_temp.err(format('select public.return_event_sort_player(%L, %L)', v_e, pg_temp.id(j, 'out'))) = 'not_left', 'Volta de quem nunca esteve');
   perform pg_temp.as_(v_l[2]);
@@ -455,7 +455,7 @@ begin
   perform pg_temp.assert_that(pg_temp.passes(v_e, v_l[1]) = 2, 'histórico: duas passagens');
   select p.stars_snapshot into v_stars from public.event_sort_team_player p
   where p.event_id = v_e and p.person_id = v_l[1] and p.left_at is null;
-  perform pg_temp.assert_that(v_old = 2 and v_stars = 5, 'snapshot antigo preservado, novo com o dado atual');
+  perform pg_temp.assert_that(v_old = 2 and v_stars = 2, 'a Volta mantém as Estrelas do Sorteio, não as atuais do Membro');
   perform pg_temp.assert_that(pg_temp.att(v_e, v_l[1]) = 'confirmed', 'Volta confirma a Presença');
   perform pg_temp.invariants(v_e, 'cenário 4');
 
@@ -540,7 +540,9 @@ begin
   perform pg_temp.as_(v_o);
   perform pg_temp.assert_that(pg_temp.gk_team(v_e) = 3 and pg_temp.gk_queue(v_e) = 0, '3 Goleiros em 3 Times: cada um com o seu');
 
-  -- Goleiro sai: 2 < 3 Times, rodízio (todos na fila, nenhum de Time)
+  -- Goleiro sai: 2 < 3 Times, rodízio (todos na fila, nenhum de Time). O "veio" que a fixture
+  -- apagou volta: sem ele, quem saiu entra por Inclusão, não pela Volta.
+  update public.event_attendance set did_attend = true where event_id = v_e and profile_id = v_g[1];
   perform pg_temp.as_(v_g[1]);
   perform public.leave_event_sort(v_e, v_g[1]);
   perform pg_temp.assert_that(pg_temp.att(v_e, v_g[1]) = 'left' and pg_temp.gk_team(v_e) = 0 and pg_temp.gk_queue(v_e) = 2

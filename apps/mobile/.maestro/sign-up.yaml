@@ -45,8 +45,8 @@ name: Cadastro
 # recorte do allowsEditing: o texto vem em inglês mesmo com o simulador em pt-BR
 - tapOn: "Choose|Escolher"
 - assertVisible: "Trocar foto"
-# TODAS dispensa a secundária, que repetiria os rótulos da principal
-- tapOn: "TODAS"
+# Onde joga é de cada Racha: o Cadastro não pergunta
+- assertNotVisible: "Onde joga"
 - tapOn: "Continuar"
 
 # etapa 3

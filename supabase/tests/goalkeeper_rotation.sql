@@ -319,7 +319,7 @@ begin
   for i in 3..4 loop
     v_new := pg_temp.person('Goleiro Atrasado', 'GOALKEEPER');
     insert into pg_temp.gk values (v_e, v_new, 'G' || i);
-    perform private.event_sort_place_player(v_e, v_new, null, 'GOALKEEPER', null, false, null, null);
+    perform private.event_sort_place_player(v_e, v_new, null, 'GOALKEEPER', null, false, null, null, null, null);
   end loop;
   perform pg_temp.is_(v_e, '| G3 G4', 'os que chegaram esperam');
   select m.id into v_m from public.event_match m where m.event_id = v_e and m.status = 'open';

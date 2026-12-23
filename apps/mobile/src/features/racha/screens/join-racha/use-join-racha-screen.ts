@@ -2,33 +2,28 @@ import {
   asksPositionDetail,
   INVITE_CODE_LENGTH,
   normalizeInviteCode,
-  type TPositionDetail,
 } from "@meu-racha/domain";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useToast } from "@/ui/components";
 import { useCancelJoinRequest } from "../../hooks/use-cancel-join-request";
 import { useInvite } from "../../hooks/use-invite";
-import { useMyPositions } from "../../hooks/use-my-positions";
 import { useRequestJoin } from "../../hooks/use-request-join";
 import {
-  hasDetailChoice,
-  positionDetailSlots,
-} from "../../utils/position-detail-view";
-import {
-  positionDetailJoinLabel,
-  type TPositionSlot,
-  ZONE_NAME,
-} from "../../utils/racha-labels";
+  emptyPosition,
+  positionErrors,
+  positionToSend,
+  type TPositionValues,
+} from "../../utils/position-schema";
 import {
   CANCEL_JOIN_REQUEST_FAILED,
   JOIN_REQUEST_ALREADY_ANSWERED,
   JOIN_REQUEST_CANCELLED,
   POSITION_DETAIL_MISMATCH,
   POSITION_DETAIL_REQUIRED,
+  POSITION_INCOMPLETE,
   REQUEST_JOIN_FAILED,
 } from "../../utils/racha-messages";
-import type { TJoinPositionRow } from "./join-position-section";
 
 export function useJoinRachaScreen() {
   const { code: rawCode } = useLocalSearchParams<{ code: string }>();
@@ -50,41 +45,12 @@ export function useJoinRachaScreen() {
 
   const isMember = invite?.myStatus === "MEMBER";
 
-  // U1: Racha 8+ pede a subdivisão de cada zona DEFENSOR/MEIO_CAMPO do Perfil
   const asksDetail =
-    invite != null &&
-    invite.myStatus === null &&
-    asksPositionDetail(invite.outfieldPerTeam);
-  const positionsQuery = useMyPositions(asksDetail);
-  const slots = positionsQuery.data
-    ? positionDetailSlots(positionsQuery.data)
-    : [];
-  // Goleiro e ATA/TODAS: tela igual à de Racha 3–7
-  const showDetails =
-    asksDetail && (!positionsQuery.data || hasDetailChoice(slots));
-  const [details, setDetails] = useState<
-    Record<TPositionSlot, TPositionDetail | null>
-  >({ primary: null, secondary: null });
+    invite != null && asksPositionDetail(invite.outfieldPerTeam);
+  const [position, setPosition] = useState(emptyPosition);
   const [triedSubmit, setTriedSubmit] = useState(false);
-  const missingErrors = Object.fromEntries(
-    slots
-      .filter((slot) => slot.options.length > 0 && details[slot.slot] === null)
-      .map((slot) => [slot.slot, slot.requiredError])
-  ) as Partial<Record<TPositionSlot, string>>;
-  const isDetailsReady = !asksDetail || positionsQuery.isSuccess;
-  const detailRows: TJoinPositionRow[] = slots.map((slot) => {
-    const zone =
-      slot.slot === "primary"
-        ? positionsQuery.data?.primaryPosition
-        : positionsQuery.data?.secondaryPosition;
-    return {
-      ...slot,
-      zoneTitle:
-        slot.slot === "primary" ? "Posição principal" : "Posição secundária",
-      zoneName: zone ? ZONE_NAME[zone] : "",
-      fieldLabel: zone ? positionDetailJoinLabel(zone) : slot.label,
-    };
-  });
+  const errors = positionErrors(position, asksDetail);
+  const hasErrors = Object.keys(errors).length > 0;
 
   // MEMBER em cache pode ser de antes de a pessoa sair: só redireciona com dado fresco
   useEffect(() => {
@@ -94,22 +60,12 @@ export function useJoinRachaScreen() {
   }, [invite, isMember, isFetchedAfterMount, refetch]);
 
   const request = async () => {
-    if (!invite || isRequesting || !isDetailsReady) return;
+    if (!invite || isRequesting) return;
     setTriedSubmit(true);
-    if (Object.keys(missingErrors).length > 0) return;
+    if (hasErrors) return;
     setIsRequesting(true);
     try {
-      // só manda subdivisão onde a zona tem o que escolher; o resto o banco quer nulo
-      const choice = (slot: TPositionSlot) =>
-        slots.some((item) => item.slot === slot && item.options.length > 0)
-          ? details[slot]
-          : null;
-      await requestJoin(
-        invite.rachaId,
-        asksDetail
-          ? { primary: choice("primary"), secondary: choice("secondary") }
-          : undefined
-      );
+      await requestJoin(invite.rachaId, positionToSend(position, asksDetail));
       router.dismissTo("/rachas");
     } catch (error) {
       const code = (error as Error).message;
@@ -117,9 +73,8 @@ export function useJoinRachaScreen() {
         code === "position_detail_required" ||
         code === "position_detail_mismatch"
       ) {
-        // Perfil ou tamanho de Time mudou com a tela aberta: relê os dois
+        // o tamanho de Time mudou com a tela aberta: relê para pedir a subdivisão
         void refetch();
-        void positionsQuery.refetch();
         showToast(
           code === "position_detail_required"
             ? POSITION_DETAIL_REQUIRED
@@ -165,21 +120,19 @@ export function useJoinRachaScreen() {
       minAge: invite.minAge,
       status: invite.myStatus,
     },
-    positionSection: showDetails
-      ? {
-          outfieldPerTeam: invite.outfieldPerTeam,
-          rows: detailRows,
-          values: details,
-          errors: triedSubmit ? missingErrors : {},
-          onChange: (slot: TPositionSlot, value: TPositionDetail) =>
-            setDetails((current) => ({ ...current, [slot]: value })),
-          isDisabled: isRequesting,
-          isLoading: positionsQuery.isPending,
-          isError: positionsQuery.isError,
-          onRetry: () => void positionsQuery.refetch(),
-        }
-      : null,
-    canRequest: isDetailsReady,
+    positionSection:
+      invite && invite.myStatus === null
+        ? {
+            outfieldPerTeam: invite.outfieldPerTeam,
+            values: position,
+            errors: triedSubmit ? errors : {},
+            isDisabled: isRequesting,
+            onChange: (patch: Partial<TPositionValues>) =>
+              setPosition((current) => ({ ...current, ...patch })),
+          }
+        : null,
+    // o campo que falta pode estar fora da tela: o rodapé também avisa
+    failureMessage: triedSubmit && hasErrors ? POSITION_INCOMPLETE : null,
     retry: () => void refetch(),
     isRetrying: isRefetching,
     backToRachas: () => router.dismissTo("/rachas"),

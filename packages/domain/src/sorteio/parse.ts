@@ -226,6 +226,7 @@ function leftPlayer(value: unknown, photo: TPhotoResolver): TSortLeftPlayer {
     ...parseSortPerson(raw, photo),
     playsAs: oneOf(raw.plays_as, PLAYS_AS),
     didAttend: bool(raw.did_attend),
+    needsInclusion: bool(raw.needs_inclusion),
   };
 }
 

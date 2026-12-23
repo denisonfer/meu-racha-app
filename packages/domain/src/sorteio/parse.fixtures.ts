@@ -210,6 +210,7 @@ export const PUBLISHED = {
       guest_id: null,
       plays_as: "OUTFIELD",
       did_attend: false,
+      needs_inclusion: true,
       profile_id: "fee74d28-a0b3-44f1-b603-a794903fb19a",
       avatar_path: null,
       display_name: "Jogador B",

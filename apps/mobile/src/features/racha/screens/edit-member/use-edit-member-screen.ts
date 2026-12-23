@@ -1,8 +1,8 @@
 import {
   asksPositionDetail,
+  hasPositionDetail,
   isAdminCapped,
   memberPermissions,
-  type TPositionDetail,
 } from "@meu-racha/domain";
 import {
   router,
@@ -18,27 +18,37 @@ import { PRO_IOS_UNAVAILABLE, purchaseAvailable } from "@/features/plan";
 import { useToast } from "@/ui/components";
 import { useHasRachaAccess } from "../../hooks/use-has-racha-access";
 import { useLeaveOnNoAccess } from "../../hooks/use-leave-on-no-access";
+import { usePositionChangeEvent } from "../../hooks/use-position-change-event";
 import { useRacha } from "../../hooks/use-racha";
 import { useRachaCards } from "../../hooks/use-racha-cards";
 import { useRachaMembers } from "../../hooks/use-racha-members";
 import { useSetMemberPositionDetails } from "../../hooks/use-set-member-position-details";
 import { useUpdateMember } from "../../hooks/use-update-member";
-import { TMemberRole, TRachaMember } from "../../racha-types";
+import {
+  TMemberRole,
+  TMemberUpdateResult,
+  TRachaMember,
+} from "../../racha-types";
 import { memberCardProps } from "../../utils/member-card";
 import { isNoAccessError } from "../../utils/no-access";
 import {
-  hasDetailChoice,
-  positionDetailSlots,
-} from "../../utils/position-detail-view";
-import type { TPositionSlot } from "../../utils/racha-labels";
+  memberSavedMessage,
+  positionChangeNotice,
+} from "../../utils/position-change-notice";
+import {
+  positionEdit,
+  positionToSend,
+  type TPositionValues,
+} from "../../utils/position-schema";
 import {
   adminLimitHint,
   adminLimitReached,
   DISCARD_CHANGES_TITLE,
   MEMBER_GONE,
   MEMBER_NOT_ALLOWED,
-  MEMBER_SAVED,
   POSITION_DETAIL_MISMATCH,
+  POSITION_DETAIL_REQUIRED,
+  POSITION_INCOMPLETE,
   SAVE_MEMBER_FAILED,
 } from "../../utils/racha-messages";
 
@@ -156,53 +166,64 @@ export function useEditMemberForm({
   const cardsQuery = useRachaCards(rachaId);
   const rachaQuery = useRacha(rachaId);
 
-  const isGoalkeeper = member.playsAs === "GOALKEEPER";
-  const permissions = memberPermissions(
-    viewerRole,
-    member.role,
-    member.profileId === session?.userId,
-    isGoalkeeper
-  );
+  const isSelf = member.profileId === session?.userId;
 
   // uma recarga da lista no meio da edição não pode reescrever o que foi mexido
   const [initial] = useState(() => ({
     stars: member.stars,
     isSuperStar: member.isSuperStar,
     role: member.role,
-    details: {
-      primary: member.primaryPositionDetail,
-      secondary: member.secondaryPositionDetail,
-    } as Record<TPositionSlot, TPositionDetail | null>,
+    position: {
+      playsAs: member.playsAs,
+      primaryPosition: member.primaryPosition,
+      secondaryPosition: member.secondaryPosition,
+      primaryPositionDetail: member.primaryPositionDetail,
+      secondaryPositionDetail: member.secondaryPositionDetail,
+    } satisfies TPositionValues,
   }));
   const [stars, setStars] = useState(initial.stars);
   const [isSuperStar, setIsSuperStar] = useState(initial.isSuperStar);
   const [role, setRole] = useState(initial.role);
-  const [details, setDetails] = useState(initial.details);
+  const [position, setPosition] = useState<TPositionValues>(initial.position);
+  const [triedSubmit, setTriedSubmit] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
 
-  // Racha 8+ divide defesa e meio-campo; Goleiro e ATA/TODAS não têm o que escolher
-  const detailSlots = asksPositionDetail(outfieldPerTeam)
-    ? positionDetailSlots(member)
-    : [];
-  const hasDetailSection = hasDetailChoice(detailSlots);
-  const isDetailPending = detailSlots.some(
-    (slot) => slot.options.length > 0 && initial.details[slot.slot] === null
+  const wasGoalkeeper = initial.position.playsAs === "GOALKEEPER";
+  const isGoalkeeper = position.playsAs === "GOALKEEPER";
+  const permissions = memberPermissions(
+    viewerRole,
+    member.role,
+    isSelf,
+    isGoalkeeper
   );
 
-  const isStarsOrRoleDirty =
-    stars !== initial.stars ||
-    isSuperStar !== initial.isSuperStar ||
-    role !== initial.role;
-  const isDetailDirty =
-    details.primary !== initial.details.primary ||
-    details.secondary !== initial.details.secondary;
-  const isDirty = isStarsOrRoleDirty || isDetailDirty;
+  const asksDetail = asksPositionDetail(outfieldPerTeam);
+  const edit = positionEdit(initial.position, position, asksDetail);
+  const hasPositionErrors = Object.keys(edit.errors).length > 0;
+  // quem sai do gol recupera a última avaliação, que só o banco conhece
+  const isBackToOutfield = wasGoalkeeper && !isGoalkeeper;
+  const isRated = !wasGoalkeeper && !isGoalkeeper;
+  const isStarsDirty = isRated && stars !== initial.stars;
+  const isSuperStarDirty = isRated && isSuperStar !== initial.isSuperStar;
+  const isRoleDirty = role !== initial.role;
+  const isMemberDirty =
+    isStarsDirty || isSuperStarDirty || isRoleDirty || edit.isPositionChanged;
+  const isDirty = isMemberDirty || edit.isOnlyDetailChanged;
+
+  const isDetailPending =
+    asksDetail &&
+    ((hasPositionDetail(initial.position.primaryPosition) &&
+      initial.position.primaryPositionDetail === null) ||
+      (hasPositionDetail(initial.position.secondaryPosition) &&
+        initial.position.secondaryPositionDetail === null));
+
+  const affectedEvent = usePositionChangeEvent(rachaId, member.profileId);
+  const editedName = isSelf ? null : member.displayName;
 
   const hasCard =
-    permissions.canEditStars ||
-    (isGoalkeeper && (permissions.canChangeRole || permissions.canExpel));
+    permissions.canEditStars || (isGoalkeeper && viewerRole !== "PLAYER");
 
   const adminLimit = rachaQuery.data?.adminLimit ?? null;
   const isCapped =
@@ -251,25 +272,37 @@ export function useEditMemberForm({
 
   const save = async () => {
     if (isSaving) return;
+    setTriedSubmit(true);
+    if (hasPositionErrors) return;
     setFailure(null);
     setIsSaving(true);
+    let result: TMemberUpdateResult | null = null;
     try {
-      // dois RPCs, cada um só quando o seu campo mudou: a subdivisão não passa
-      // pela permissão de Estrelas/Cargo e vice-versa
-      if (isStarsOrRoleDirty) {
-        await updateMember(member.profileId, {
-          stars: isGoalkeeper ? null : stars,
-          isSuperStar: isGoalkeeper ? false : isSuperStar,
-          role: role !== initial.role ? role : null,
+      // só o que mudou: o formulário aberto não desfaz a edição de outra pessoa
+      if (isMemberDirty) {
+        result = await updateMember(member.profileId, {
+          ...(isStarsDirty && stars !== null ? { stars } : {}),
+          ...(isSuperStarDirty ? { isSuperStar } : {}),
+          ...(isRoleDirty ? { role } : {}),
+          ...(edit.isPositionChanged
+            ? { position: positionToSend(position, asksDetail) }
+            : {}),
         });
       }
-      if (isDetailDirty) {
-        await setMemberPositionDetails(member.profileId, details);
+      if (edit.isOnlyDetailChanged) {
+        await setMemberPositionDetails(member.profileId, {
+          primary: position.primaryPositionDetail,
+          secondary: position.secondaryPositionDetail,
+        });
       }
     } catch (error) {
       const code = error instanceof Error ? error.message : "";
       if (code === "position_detail_mismatch") {
         setFailure(POSITION_DETAIL_MISMATCH);
+      } else if (code === "position_detail_required") {
+        // o Racha passou a 8 a 10 com a tela aberta: recarregar mostra o campo
+        setFailure(POSITION_DETAIL_REQUIRED);
+        void rachaQuery.refetch();
       } else if (code === "admin_limit") {
         setRole(initial.role);
         // o servidor só recusa no plano grátis: sem teto no cache, ele está velho
@@ -292,7 +325,14 @@ export function useEditMemberForm({
       return;
     }
     setIsSaving(false);
-    showToast(MEMBER_SAVED, "success");
+    showToast(
+      memberSavedMessage(result, {
+        isPositionChanged: edit.isPositionChanged,
+        isPlaysAsChanged: position.playsAs !== initial.position.playsAs,
+        name: editedName,
+      }),
+      "success"
+    );
     setIsLeaving(true);
   };
 
@@ -300,10 +340,11 @@ export function useEditMemberForm({
     permissions,
     hasCard,
     isGoalkeeper,
+    isBackToOutfield,
     // a Super Estrela da carta acompanha o toggle, antes mesmo de salvar
     card: memberCardProps(
       member,
-      isSuperStar,
+      isSuperStar && isRated,
       cardsQuery.data?.get(member.profileId) ?? null,
       rachaQuery.data?.name
     ),
@@ -313,17 +354,22 @@ export function useEditMemberForm({
     onSuperStarChange: change(setIsSuperStar),
     role,
     onRoleChange: change(setRole),
-    detailSection: hasDetailSection
-      ? {
-          slots: detailSlots,
-          values: details,
-          isPending: isDetailPending,
-          onChange: (slot: TPositionSlot, value: TPositionDetail) => {
-            setFailure(null);
-            setDetails((current) => ({ ...current, [slot]: value }));
-          },
-        }
-      : null,
+    positionSection: {
+      values: position,
+      errors: triedSubmit ? edit.errors : {},
+      asksPositionDetail: asksDetail,
+      onChange: (patch: Partial<TPositionValues>) => {
+        setFailure(null);
+        setPosition((current) => ({ ...current, ...patch }));
+      },
+    },
+    isDetailPending,
+    changeNotices: positionChangeNotice({
+      from: initial.position.playsAs,
+      to: position.playsAs,
+      name: editedName,
+      event: affectedEvent,
+    }),
     isAdminCapped: isCapped,
     capHint,
     // o teto é do plano do Dono, e só o Dono muda cargo
@@ -331,7 +377,9 @@ export function useEditMemberForm({
     openPro: () => router.push("/settings/pro"),
     isSaving,
     isDirty,
-    failureMessage: failure,
+    // o campo que falta pode estar fora da tela: o rodapé também avisa
+    failureMessage:
+      triedSubmit && hasPositionErrors ? POSITION_INCOMPLETE : failure,
     save: () => void save(),
     openTransfer: () =>
       router.push(`/racha/${rachaId}/member/${member.profileId}/transfer`),

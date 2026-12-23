@@ -172,8 +172,9 @@ begin
   perform pg_temp.assert_that(pg_temp.err(format('select public.set_attendance_paid(%L, %L, null, true)', v_event, v_gk_new))
     = 'payment_exempt', 'goleiro isento com Crédito não paga');
   perform pg_temp.as_(v_gk_old);
-  perform pg_temp.assert_that(pg_temp.err(format('select * from public.get_payment(%L)', v_event)) = 'payment_exempt',
-    'Pagar some para goleiro isento com pagamento antigo');
+  -- desde a posição por Racha (23/12/2026), quem já pagou continua vendo o pagamento
+  perform pg_temp.assert_that((select p.is_paid and p.amount_due = 0 and p.receipt_block_reason = 'payment_exempt'
+    from public.get_payment(v_event) p), 'goleiro isento com pagamento antigo só vê o que já pagou');
   perform pg_temp.as_(v_gk_new);
   perform pg_temp.assert_that(pg_temp.err(format('select * from public.get_payment(%L)', v_event)) = 'payment_exempt',
     'Pagar some para goleiro isento com Crédito');

@@ -2,10 +2,7 @@ import {
   asksPositionDetail,
   formatEventWhen,
   formatPlaysAs,
-  groupMembersByPosition,
   isLayerPending,
-  LAYER_GROUPS,
-  layerGroupKey,
   memberPermissions,
   sortConfirmedByArrival,
 } from "@meu-racha/domain";
@@ -32,6 +29,7 @@ import {
   TOpenEvent,
 } from "../../racha-types";
 import { attendanceCta } from "../../utils/attendance-cta";
+import { groupAttendance } from "../../utils/attendance-groups";
 import { buildAttendanceListItems } from "../../utils/attendance-list-items";
 import { brasiliaNow, brasiliaTime } from "../../utils/brasilia-now";
 import { eventKicker } from "../../utils/racha-labels";
@@ -43,6 +41,7 @@ import {
   ACTION_FAILED,
   ATTENDANCE_CANCEL,
   ATTENDANCE_CONFIRM,
+  ATTENDANCE_EXEMPT_PAID,
   ATTENDANCE_LEAVE_QUEUE,
   ATTENDANCE_MENSALISTA_PAID,
   ATTENDANCE_MONTHLY_ACTION,
@@ -172,6 +171,7 @@ export function useAttendanceScreen() {
   const event = eventsQuery.data?.find((item) => item.id === eventId);
   const attendance = attendanceQuery.data;
   const isFinished = attendance?.eventStatus === "finished";
+  const eventIsPaid = !!event?.isPaid || (isFinished && !!racha?.isPaid);
   // com o Sorteio confirmado a Presença livre acabou: Saída e Inclusão vivem nos Times
   const sortConfirmed = attendance?.sortConfirmed ?? false;
   // finished some da lista aberta; a RPC de presença ainda serve
@@ -192,6 +192,8 @@ export function useAttendanceScreen() {
     event?.outfieldPerTeam ?? racha?.rules.outfieldPerTeam ?? null;
   const isLayered =
     outfieldPerTeam !== null && asksPositionDetail(outfieldPerTeam);
+  // publicado o Sorteio, a camada nula é de quem ficou fora dos Times, não pendência
+  const asksPending = isLayered && !sortConfirmed;
 
   const people = attendance?.people ?? [];
   const confirmed = people.filter(
@@ -349,7 +351,12 @@ export function useAttendanceScreen() {
   const toRow = (person: TAttendancePerson, section: TAttendanceSection) => {
     const showChecks =
       isAdmin && (section === "confirmed" || section === "left");
-    const showPaid = showChecks && !!event?.isPaid && !person.isPaymentExempt;
+    const isExemptPaid = person.isPaymentExempt && person.isPaidEffective;
+    // o banco recusa marcar o goleiro que não paga, mas aceita desmarcar o que já pagou
+    const showPaid =
+      showChecks &&
+      !!event?.isPaid &&
+      (!person.isPaymentExempt || isExemptPaid);
     const paidLocked = isPaidLocked(person, isOwner);
     const target = targetOf(person);
     const actions = buildActions(person, section);
@@ -389,7 +396,7 @@ export function useAttendanceScreen() {
         ? brasiliaTime(new Date(person.arrivedAt.replace(/\.\d+/, "")))
         : null;
     const pendingPositionLabel =
-      section === "confirmed" && isLayered && isLayerPending(person)
+      section === "confirmed" && asksPending && isLayerPending(person)
         ? POSITION_DETAIL_PENDING_GROUP
         : null;
     const identityLabel = arrivalTime
@@ -412,6 +419,7 @@ export function useAttendanceScreen() {
       arrivalTime,
       paymentNote: withAwaitingOwner(
         person.paymentNote ??
+          (isExemptPaid ? ATTENDANCE_EXEMPT_PAID : null) ??
           (section === "waitlisted" &&
           (event?.isPaid || (isFinished && !!racha?.isPaid)) &&
           !person.isPaidEffective
@@ -429,6 +437,7 @@ export function useAttendanceScreen() {
       didAttend: person.didAttend,
       isPaid: person.isPaidEffective,
       showPaid,
+      hasPaidColumn: eventIsPaid,
       isPaidLocked: paidLocked,
       paidLockedLabel:
         paidLocked && person.paidViaReceipt
@@ -461,17 +470,11 @@ export function useAttendanceScreen() {
       ...person,
       displayName: person.name,
     }));
-    const groups: {
-      key: string;
-      label: string;
-      members: typeof forGroup;
-    }[] = isLayered
-      ? groupMembersByPosition(forGroup, LAYER_GROUPS, layerGroupKey)
-      : groupMembersByPosition(forGroup);
+    const groups = groupAttendance(forGroup, { isLayered, sortConfirmed });
     return groups.map((group) => ({
       key: group.key,
       label: group.label,
-      isPending: group.key === "PENDING",
+      isPending: asksPending && group.key === "PENDING",
       rows: group.members.map((person) => toRow(person, section)),
     }));
   };
@@ -502,12 +505,14 @@ export function useAttendanceScreen() {
   };
 
   // pendente só existe em Evento 8+; quem saiu ou cancelou não vai ao Sorteio
-  const pendingCount = isLayered ? confirmed.filter(isLayerPending).length : 0;
+  const pendingCount = asksPending
+    ? confirmed.filter(isLayerPending).length
+    : 0;
   const me = people.find(
     (person) => person.kind === "member" && person.profileId === userId
   );
   const isMePending =
-    isLayered && !isFinished && me !== undefined && isLayerPending(me);
+    asksPending && !isFinished && me !== undefined && isLayerPending(me);
   const isMeCountedPending =
     isMePending && me !== undefined && confirmed.includes(me);
 
@@ -517,7 +522,10 @@ export function useAttendanceScreen() {
     !!event?.isPaid &&
     (event.status === "upcoming" || event.status === "active") &&
     racha?.role !== "OWNER" &&
-    !me?.isPaymentExempt &&
+    // goleiro que não paga ainda vê o que já pagou ou enviou
+    (!me?.isPaymentExempt ||
+      me.isPaidEffective ||
+      me.openReceiptStatus !== null) &&
     (me?.status === "confirmed" || me?.status === "waitlisted") &&
     (!me.isPaidEffective || me.paidViaReceipt);
   const payment = usePayment(id, eventId, showPayment).data;
@@ -637,7 +645,7 @@ export function useAttendanceScreen() {
           }
         : null,
     isAdmin,
-    eventIsPaid: !!event?.isPaid || (isFinished && !!racha?.isPaid),
+    eventIsPaid,
     canAddGuest: isAdmin && !isFinished && !sortConfirmed,
     presentPayersText:
       isAdmin && (event?.isPaid || (isFinished && racha?.isPaid))
@@ -666,7 +674,10 @@ export function useAttendanceScreen() {
         ? {
             state: paymentCardState,
             amountDue: payment.amountDue,
-            dailyPrice: payment.dailyPrice,
+            // para o goleiro que não paga o banco manda diária zero
+            dailyPrice: me?.isPaymentExempt
+              ? (event?.price ?? 0)
+              : payment.dailyPrice,
             hasCredit: payment.amountDue < payment.dailyPrice,
             onPress: () => router.push(`/racha/${id}/event/${eventId}/pay`),
           }

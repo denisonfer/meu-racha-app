@@ -17,9 +17,6 @@ select jsonb_pretty(jsonb_build_object(
       'nome', me.display_name,
       'email', me.email,
       'data_de_nascimento', me.birth_date,
-      'onde_joga', me.plays_as,
-      'posicao_principal', me.primary_position,
-      'posicao_secundaria', me.secondary_position,
       'foto', me.avatar_path,
       'termos_aceitos_em', me.terms_accepted_at,
       'avisos_no_celular', me.push_enabled,
@@ -31,7 +28,14 @@ select jsonb_pretty(jsonb_build_object(
       'racha', r.name,
       'cargo', m.role,
       'ativo', m.is_active,
+      'onde_joga', m.plays_as,
+      'posicao_principal', m.primary_position,
+      'subdivisao_principal', m.primary_position_detail,
+      'posicao_secundaria', m.secondary_position,
+      'subdivisao_secundaria', m.secondary_position_detail,
       'estrelas', m.stars,
+      'estrelas_guardadas', m.last_outfield_stars,
+      'super_estrela_guardada', m.last_outfield_super_star,
       'entrou_em', m.joined_at
     ) order by m.joined_at)
     from me join public.member m on m.profile_id = me.id
@@ -42,7 +46,9 @@ select jsonb_pretty(jsonb_build_object(
       'racha', r.name,
       'data', e.starts_on,
       'situacao', a.status,
-      'veio', a.did_attend
+      'veio', a.did_attend,
+      -- nulo antes do Sorteio confirmado: vale o Onde joga do Racha
+      'onde_jogou', a.event_plays_as
     ) order by e.starts_on)
     from me join public.event_attendance a on a.profile_id = me.id
     join public.event e on e.id = a.event_id
@@ -98,7 +104,16 @@ select jsonb_pretty(jsonb_build_object(
     join public.racha r on r.id = p.racha_id
   ), '[]'::jsonb),
   'pedidos_para_entrar', coalesce((
-    select jsonb_agg(jsonb_build_object('racha', r.name, 'situacao', j.status, 'em', j.created_at) order by j.created_at)
+    select jsonb_agg(jsonb_build_object(
+      'racha', r.name,
+      'situacao', j.status,
+      'onde_joga', j.plays_as,
+      'posicao_principal', j.primary_position,
+      'subdivisao_principal', j.primary_position_detail,
+      'posicao_secundaria', j.secondary_position,
+      'subdivisao_secundaria', j.secondary_position_detail,
+      'em', j.created_at
+    ) order by j.created_at)
     from me join public.join_request j on j.profile_id = me.id
     join public.racha r on r.id = j.racha_id
   ), '[]'::jsonb),

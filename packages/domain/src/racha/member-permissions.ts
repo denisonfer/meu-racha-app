@@ -7,6 +7,7 @@ export const isAdminCapped = (adminCount: number, adminLimit: number | null) =>
 
 export type TMemberPermissions = {
   canOpen: boolean;
+  canEditPosition: boolean;
   canEditStars: boolean;
   canChangeRole: boolean;
   canExpel: boolean;
@@ -29,13 +30,13 @@ export function memberPermissions(
     ((isOwner && targetRole !== "OWNER") ||
       (isAdmin && targetRole === "PLAYER"));
   const canTransferOwnership = isOwner && !isSelf;
-  // sem nada editável a linha não abre (ex.: Admin diante de Admin Goleiro)
-  const canOpen =
-    (isOwner || (isAdmin && !isSelf)) &&
-    (canEditStars || canChangeRole || canExpel || canTransferOwnership);
+  // Dono e Admin mudam a de qualquer Membro, até a do Dono; o Jogador, só a própria
+  const canEditPosition = isOwner || isAdmin || isSelf;
 
   return {
-    canOpen,
+    // quem pode qualquer outra coisa também pode mudar a posição
+    canOpen: canEditPosition,
+    canEditPosition,
     canEditStars,
     canChangeRole,
     canExpel,

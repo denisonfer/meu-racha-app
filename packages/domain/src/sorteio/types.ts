@@ -111,6 +111,8 @@ export type TSortWaitingPlayer = {
 export type TSortLeftPlayer = TSortPerson & {
   playsAs: TPlaysAs;
   didAttend: boolean;
+  // saiu sem nunca ter tido lugar: volta por Inclusão, não pela Volta
+  needsInclusion: boolean;
 };
 
 /** O que o espectador pode fazer; vem do banco, o app não deriva papel. */

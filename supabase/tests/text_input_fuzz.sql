@@ -460,7 +460,7 @@ begin
   -- create_racha(p_name): trim no servidor, regex + 2..40 + filtro de palavras.
   perform pg_temp.run_target(
     'create_racha(p_name)', 'name_racha_trim', 'authenticated', v_creator,
-    'select id::text from public.create_racha($1, 3::smallint, ''WINNER_STAYS'', 2::smallint, ''BOTH_OUT'', ''TEAM_ORDER'', false, ''Quadra Fuzz'')',
+    'select id::text from public.create_racha($1, 3::smallint, ''WINNER_STAYS'', 2::smallint, ''BOTH_OUT'', ''TEAM_ORDER'', false, ''Quadra Fuzz'', p_plays_as => ''GOALKEEPER'')',
     'select r.name from public.racha r join public.member m on m.racha_id = r.id where m.profile_id = $2::uuid and m.role = ''OWNER''',
     v_creator::text, null,
     array['FC Amigos 2024', 'Racha d''Água 7', 'Ab', repeat('a', 40), repeat('a', 41), '  Racha Trim  ']);
@@ -468,7 +468,7 @@ begin
   -- create_racha(p_place)
   perform pg_temp.run_target(
     'create_racha(p_place)', 'place', 'authenticated', v_creator,
-    'select id::text from public.create_racha(''Racha Fuzz Local'', 3::smallint, ''WINNER_STAYS'', 2::smallint, ''BOTH_OUT'', ''TEAM_ORDER'', false, $1)',
+    'select id::text from public.create_racha(''Racha Fuzz Local'', 3::smallint, ''WINNER_STAYS'', 2::smallint, ''BOTH_OUT'', ''TEAM_ORDER'', false, $1, p_plays_as => ''GOALKEEPER'')',
     'select r.place from public.racha r join public.member m on m.racha_id = r.id where m.profile_id = $2::uuid and m.role = ''OWNER''',
     v_creator::text, null,
     array['Quadra do Zé, 3', repeat('a', 120), repeat('a', 121), '  Quadra Central  ']);
@@ -646,7 +646,7 @@ begin
   -- profile.display_name no INSERT: sem policy de INSERT.
   perform pg_temp.run_target(
     'profile.display_name (INSERT direto)', 'never', 'authenticated', v_player,
-    'insert into public.profile (id, display_name, birth_date, plays_as, terms_accepted_at) values (gen_random_uuid(), $1, date ''1990-01-01'', ''OUTFIELD'', now()) returning display_name',
+    'insert into public.profile (id, display_name, birth_date, terms_accepted_at) values (gen_random_uuid(), $1, date ''1990-01-01'', now()) returning display_name',
     null, null, null, array['Zé Silva']);
 
   -- report.*: grants largos, mas sem policy; só a RPC escreve.
@@ -693,6 +693,7 @@ end $$;
 
 -- JSON hostil: estrutura, tipos errados, chaves estranhas. 'cast' = erro cru de cast
 -- (22007/22P02): não é injeção, mas é erro não tratado que o app veria como 500.
+-- Posição nos metadados é ignorada desde que saiu do Perfil: qualquer valor passa.
 create temp table hostile (ord integer primary key, label text, doc text, expect text);
 insert into pg_temp.hostile values
   (1,  'name_obj',   $fz${"display_name":{"a":"'; drop table public.profile; --"},"birth_date":"1990-01-01","plays_as":"OUTFIELD","primary_position":"ANY","terms_accepted":true}$fz$, 'reject'),
@@ -703,8 +704,8 @@ insert into pg_temp.hostile values
   (6,  'birth_sql',  $fz${"display_name":"Zé Bom","birth_date":"'; drop table public.profile; --","plays_as":"OUTFIELD","primary_position":"ANY","terms_accepted":true}$fz$, 'cast'),
   (7,  'birth_obj',  $fz${"display_name":"Zé Bom","birth_date":{"a":1},"plays_as":"OUTFIELD","primary_position":"ANY","terms_accepted":true}$fz$, 'cast'),
   (8,  'terms_sql',  $fz${"display_name":"Zé Bom","birth_date":"1990-01-01","plays_as":"OUTFIELD","primary_position":"ANY","terms_accepted":"'; drop table public.profile; --"}$fz$, 'cast'),
-  (9,  'plays_sql',  $fz${"display_name":"Zé Bom","birth_date":"1990-01-01","plays_as":"' OR '1'='1","primary_position":"ANY","terms_accepted":true}$fz$, 'cast'),
-  (10, 'pos_sql',    $fz${"display_name":"Zé Bom","birth_date":"1990-01-01","plays_as":"OUTFIELD","primary_position":"x'; --","terms_accepted":true}$fz$, 'cast'),
+  (9,  'plays_sql',  $fz${"display_name":"Zé Bom","birth_date":"1990-01-01","plays_as":"' OR '1'='1","primary_position":"ANY","terms_accepted":true}$fz$, 'accept'),
+  (10, 'pos_sql',    $fz${"display_name":"Zé Bom","birth_date":"1990-01-01","plays_as":"OUTFIELD","primary_position":"x'; --","terms_accepted":true}$fz$, 'accept'),
   (11, 'name_rtl',   $fz${"display_name":"Jose‮abc","birth_date":"1990-01-01","plays_as":"OUTFIELD","primary_position":"ANY","terms_accepted":true}$fz$, 'reject'),
   (12, 'dup_key',    $fz${"display_name":"A1","display_name":"Zé Bom","birth_date":"1990-01-01","plays_as":"OUTFIELD","primary_position":"ANY","terms_accepted":true}$fz$, 'accept'),
   (13, 'terms_false',$fz${"display_name":"Zé Bom","birth_date":"1990-01-01","plays_as":"OUTFIELD","primary_position":"ANY","terms_accepted":false}$fz$, 'reject'),

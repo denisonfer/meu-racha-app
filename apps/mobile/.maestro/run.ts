@@ -39,9 +39,6 @@ async function createAccount(
     user_metadata: {
       display_name: displayName,
       birth_date: "1990-01-01",
-      plays_as: "OUTFIELD",
-      primary_position: "ANY",
-      secondary_position: null,
       terms_accepted: true,
     },
   });

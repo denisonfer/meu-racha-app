@@ -11,8 +11,8 @@ import {
   TIconName,
 } from "@/ui/components";
 import { theme } from "@/ui/theme";
+import { OwnPositionSection } from "../../components/own-position-section";
 import { REPORT_RACHA } from "../../utils/racha-messages";
-import { JoinPositionSection } from "./join-position-section";
 import { useJoinRachaScreen } from "./use-join-racha-screen";
 
 export const JoinRachaScreen = () => {
@@ -27,7 +27,7 @@ export const JoinRachaScreen = () => {
     request,
     isRequesting,
     positionSection,
-    canRequest,
+    failureMessage,
     cancel,
     isCancelling,
     openReport,
@@ -121,7 +121,7 @@ export const JoinRachaScreen = () => {
           </View>
         ) : null}
 
-        {positionSection ? <JoinPositionSection {...positionSection} /> : null}
+        {positionSection ? <OwnPositionSection {...positionSection} /> : null}
       </ScrollView>
 
       {invite.status === null ? (
@@ -129,13 +129,17 @@ export const JoinRachaScreen = () => {
           <Text preset="small" color="muted">
             O dono ou um admin do racha aprova o seu pedido.
           </Text>
+          {failureMessage ? (
+            <Text preset="small" color="errorText" accessibilityRole="alert">
+              {failureMessage}
+            </Text>
+          ) : null}
           <Button
             title="Solicitar entrada"
             accessibilityLabel={
               isRequesting ? "Enviando pedido" : "Solicitar entrada"
             }
             isLoading={isRequesting}
-            isDisabled={!canRequest}
             onPress={request}
           />
         </ScreenFooter>

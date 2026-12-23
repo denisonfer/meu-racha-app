@@ -64,7 +64,7 @@ begin
   perform pg_temp.as_(v_owner);
   set local role authenticated;
   select id into v_racha from public.create_racha('Teste Chegada', 5::smallint, 'WINNER_STAYS',
-    2::smallint, 'BOTH_OUT', 'TEAM_ORDER', false, 'Quadra', 10::smallint);
+    2::smallint, 'BOTH_OUT', 'TEAM_ORDER', false, 'Quadra', 10::smallint, p_plays_as => 'OUTFIELD', p_primary_position => 'ANY');
   v_event := public.create_event(v_racha, current_date + 1, '19:00', 'Quadra', true, 50, null, 2);
   reset role;
   perform pg_temp.assert_that((select sort_by_arrival from public.racha where id = v_racha)
@@ -146,7 +146,7 @@ begin
     'recorrência copia as duas opções');
   perform pg_temp.as_(v_admin);
   select id into v_other from public.create_racha('Teste Manual', 5::smallint, 'WINNER_STAYS',
-    2::smallint, 'BOTH_OUT', 'TEAM_ORDER', false, 'Quadra', p_sort_by_arrival => false);
+    2::smallint, 'BOTH_OUT', 'TEAM_ORDER', false, 'Quadra', p_sort_by_arrival => false, p_plays_as => 'OUTFIELD', p_primary_position => 'ANY');
   v_next := public.create_event(v_other, current_date + 2, '19:00', 'Quadra', false, null, null, null);
   perform pg_temp.assert_that((select not sort_by_arrival from public.event where id = v_next),
     'criação manual copia falso');
@@ -223,7 +223,7 @@ begin
     v_owner := pg_temp.mk_user('Dono Sorteio');
     perform pg_temp.as_(v_owner);
     select id into v_racha from public.create_racha('Teste Sorteio', 5::smallint, 'WINNER_STAYS',
-      2::smallint, 'BOTH_OUT', 'TEAM_ORDER', false, 'Quadra', p_sort_by_arrival => v_enabled);
+      2::smallint, 'BOTH_OUT', 'TEAM_ORDER', false, 'Quadra', p_sort_by_arrival => v_enabled, p_plays_as => 'OUTFIELD', p_primary_position => 'ANY');
     v_event := public.create_event(v_racha, current_date + 1, '19:00', 'Quadra', false, null, null, null);
     perform public.assume_event_conduction(v_event);
     perform public.confirm_attendance(v_event);

@@ -8088,7 +8088,7 @@ begin
   v_new := pg_temp.person('Novo Inc Abc', 'OUTFIELD');
   insert into public.member (racha_id, profile_id, role, plays_as, primary_position, stars)
   values ((v ->> 'racha')::uuid, v_new, 'PLAYER', 'OUTFIELD', 'ANY', 3);
-  perform private.event_sort_place_player(v_e, v_new, null, 'OUTFIELD', 3::smallint, false, 'ANY', null);
+  perform private.event_sort_place_player(v_e, v_new, null, 'OUTFIELD', 3::smallint, false, 'ANY', null, null, null);
   select p.team_id into v_dest
   from public.event_sort_team_player p
   where p.event_id = v_e and p.person_id = v_new and p.left_at is null;
@@ -8376,7 +8376,7 @@ begin
   v_new := pg_temp.person('Novo Rtz Abc', 'OUTFIELD');
   insert into public.member (racha_id, profile_id, role, plays_as, primary_position, stars)
   values ((v ->> 'racha')::uuid, v_new, 'PLAYER', 'OUTFIELD', 'ANY', 3);
-  perform private.event_sort_place_player(v_e, v_new, null, 'OUTFIELD', 3::smallint, false, 'ANY', null);
+  perform private.event_sort_place_player(v_e, v_new, null, 'OUTFIELD', 3::smallint, false, 'ANY', null, null, null);
   select m.seq into v_seq3 from public.event_match m where m.id = v_match;
   perform pg_temp.assert_that(v_seq3 > v_seq2, 'Inclusão com Partida aberta sobe seq');
 

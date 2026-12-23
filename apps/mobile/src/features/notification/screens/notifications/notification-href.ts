@@ -33,6 +33,7 @@ export function notificationHref(
       return `/racha/${notice.rachaId}/requests`;
     case "event_created":
     case "waitlist_promoted":
+    case "attendance_changed":
       return `/racha/${notice.rachaId}`;
     case "receipt_queued":
       if (!notice.receiptId) return null;

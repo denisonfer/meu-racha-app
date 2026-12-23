@@ -31,7 +31,8 @@ export type TReceiptSendPhase =
 
 const failedText = (error: unknown) =>
   // código do banco tem texto próprio; o resto é a rede (CPA9)
-  error instanceof Error && error.message.startsWith("receipt_")
+  error instanceof Error &&
+  (error.message.startsWith("receipt_") || error.message === "payment_exempt")
     ? receiptErrorMessage(error)
     : RECEIPT_FAILED_TEXT;
 

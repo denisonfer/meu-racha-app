@@ -554,6 +554,8 @@ begin
   -- critério 11: depois da migração a opção está desligada, o pagamento antigo vale como antes
   delete from public.racha_credit_entry where source_event_id = v_event;
   update public.event set goalkeeper_pays = false where id = v_event;
+  -- a marca que a migração 20261223110000 deu ao pagamento de goleiro que já existia
+  update public.event_payment_fact set paid_as_goalkeeper = true where event_id = v_event and profile_id = v_gk;
   perform private.settle_event_credits(v_event);
   perform pg_temp.assert_that(exists (
     select 1 from public.racha_credit_entry where source_event_id = v_event and profile_id = v_gk

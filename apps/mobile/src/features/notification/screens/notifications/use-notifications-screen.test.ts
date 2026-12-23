@@ -122,19 +122,20 @@ describe("notificationHref", () => {
     ).toBeNull();
   });
 
-  test.each(["event_created", "waitlist_promoted"] as const)(
-    "%s abre a home do Racha",
-    (kind) => {
-      expect(
-        notificationHref({
-          kind,
-          target: "available",
-          rachaId: RACHA,
-          eventId: EVENT,
-        })
-      ).toBe(home);
-    }
-  );
+  test.each([
+    "event_created",
+    "waitlist_promoted",
+    "attendance_changed",
+  ] as const)("%s abre a home do Racha", (kind) => {
+    expect(
+      notificationHref({
+        kind,
+        target: "available",
+        rachaId: RACHA,
+        eventId: EVENT,
+      })
+    ).toBe(home);
+  });
 
   test("presence_reminder abre a Presença do Evento", () => {
     expect(

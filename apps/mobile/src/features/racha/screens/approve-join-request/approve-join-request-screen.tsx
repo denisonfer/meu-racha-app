@@ -1,6 +1,8 @@
 import { StyleSheet, View } from "react-native";
 import { Avatar, BottomSheet, Button, Text } from "@/ui/components";
+import { PositionDetailSlots } from "../../components/position-detail-slots";
 import { StarsAndSuperStarField } from "../../components/stars-and-super-star-field";
+import { POSITION_APPROVE_MISSING } from "../../utils/racha-messages";
 import { useApproveJoinRequestScreen } from "./use-approve-join-request-screen";
 
 export const ApproveJoinRequestScreen = () => {
@@ -11,7 +13,9 @@ export const ApproveJoinRequestScreen = () => {
     setStars,
     isSuperStar,
     setIsSuperStar,
+    missingDetails,
     canApprove,
+    disabledHint,
     failureMessage,
     isApproving,
     confirm,
@@ -44,6 +48,19 @@ export const ApproveJoinRequestScreen = () => {
       }
       isBusy={isApproving}
     >
+      {missingDetails ? (
+        <View style={styles.missing}>
+          <Text preset="small" color="warning" style={styles.bold}>
+            {POSITION_APPROVE_MISSING}
+          </Text>
+          <PositionDetailSlots
+            {...missingDetails}
+            errors={{}}
+            isDisabled={isApproving}
+          />
+        </View>
+      ) : null}
+
       <StarsAndSuperStarField
         isGoalkeeper={isGoalkeeper}
         stars={stars}
@@ -66,9 +83,7 @@ export const ApproveJoinRequestScreen = () => {
           isDisabled={!canApprove}
           isLoading={isApproving}
           accessibilityLabel={isApproving ? "Aprovando" : "Aprovar"}
-          accessibilityHint={
-            canApprove ? undefined : "Escolha as Estrelas primeiro"
-          }
+          accessibilityHint={canApprove ? undefined : disabledHint}
           style={styles.approveButton}
         />
       </View>
@@ -78,6 +93,7 @@ export const ApproveJoinRequestScreen = () => {
 
 const styles = StyleSheet.create({
   bold: { fontFamily: "Manrope-Bold" },
+  missing: { gap: 12 },
   footer: { gap: 10 },
   approveButton: { minHeight: 56 },
 });

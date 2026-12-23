@@ -22,6 +22,7 @@ const PAYLOADS: Record<TNotificationKind, Record<string, unknown>> = {
   ownership_transferred: {},
   conduction_taken: {},
   waitlist_promoted: { event_date: "2026-10-10" },
+  attendance_changed: { event_date: "2026-10-10", status: "waitlisted" },
   credit_created: { amount_cents: 20, valid_until: "2027-04-09" },
   presence_reminder: {
     event_date: "2026-10-10",
@@ -60,12 +61,12 @@ function item(
 }
 
 describe("buildPushMessages", () => {
-  test("os 17 tipos: título é o Racha e corpo é a frase da aba", () => {
+  test("os 18 tipos: título é o Racha e corpo é a frase da aba", () => {
     const items = NOTIFICATION_KINDS.map((kind) => item(kind));
     const { messages, skippedIds } = buildPushMessages(items);
 
     expect(skippedIds).toEqual([]);
-    expect(messages).toHaveLength(17);
+    expect(messages).toHaveLength(18);
     messages.forEach((m, index) => {
       const [parsed] = parseNotifications([items[index]?.notification]);
       expect(m.title).toBe("Quarta do Parque");

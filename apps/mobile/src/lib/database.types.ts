@@ -170,6 +170,7 @@ export type Database = {
           arrived_at: string | null;
           did_attend: boolean;
           event_id: string;
+          event_plays_as: Database["public"]["Enums"]["plays_as"] | null;
           profile_id: string;
           status: Database["public"]["Enums"]["attendance_status"];
           waitlisted_at: string | null;
@@ -179,6 +180,7 @@ export type Database = {
           arrived_at?: string | null;
           did_attend?: boolean;
           event_id: string;
+          event_plays_as?: Database["public"]["Enums"]["plays_as"] | null;
           profile_id: string;
           status: Database["public"]["Enums"]["attendance_status"];
           waitlisted_at?: string | null;
@@ -187,6 +189,7 @@ export type Database = {
           arrived_at?: string | null;
           did_attend?: boolean;
           event_id?: string;
+          event_plays_as?: Database["public"]["Enums"]["plays_as"] | null;
           profile_id?: string;
           status?: Database["public"]["Enums"]["attendance_status"];
           waitlisted_at?: string | null;
@@ -883,9 +886,11 @@ export type Database = {
           daily_amount_snapshot: number;
           did_attend: boolean;
           event_id: string;
+          event_plays_as: Database["public"]["Enums"]["plays_as"] | null;
           event_year_month: string;
           had_slot_since_payment: boolean;
           monthly_coverage_month: string | null;
+          paid_as_goalkeeper: boolean;
           paid_marked_at: string | null;
           payment_cycle_id: string;
           profile_id: string;
@@ -900,9 +905,11 @@ export type Database = {
           daily_amount_snapshot: number;
           did_attend?: boolean;
           event_id: string;
+          event_plays_as?: Database["public"]["Enums"]["plays_as"] | null;
           event_year_month: string;
           had_slot_since_payment?: boolean;
           monthly_coverage_month?: string | null;
+          paid_as_goalkeeper?: boolean;
           paid_marked_at?: string | null;
           payment_cycle_id?: string;
           profile_id: string;
@@ -916,9 +923,11 @@ export type Database = {
           daily_amount_snapshot?: number;
           did_attend?: boolean;
           event_id?: string;
+          event_plays_as?: Database["public"]["Enums"]["plays_as"] | null;
           event_year_month?: string;
           had_slot_since_payment?: boolean;
           monthly_coverage_month?: string | null;
+          paid_as_goalkeeper?: boolean;
           paid_marked_at?: string | null;
           payment_cycle_id?: string;
           profile_id?: string;
@@ -1288,12 +1297,15 @@ export type Database = {
         Row: {
           created_at: string;
           id: string;
+          plays_as: Database["public"]["Enums"]["plays_as"];
+          primary_position: Database["public"]["Enums"]["position"] | null;
           primary_position_detail:
             Database["public"]["Enums"]["position_detail"] | null;
           profile_id: string;
           racha_id: string;
           reviewed_at: string | null;
           reviewed_by: string | null;
+          secondary_position: Database["public"]["Enums"]["position"] | null;
           secondary_position_detail:
             Database["public"]["Enums"]["position_detail"] | null;
           status: Database["public"]["Enums"]["join_request_status"];
@@ -1302,12 +1314,15 @@ export type Database = {
         Insert: {
           created_at?: string;
           id?: string;
+          plays_as: Database["public"]["Enums"]["plays_as"];
+          primary_position?: Database["public"]["Enums"]["position"] | null;
           primary_position_detail?:
             Database["public"]["Enums"]["position_detail"] | null;
           profile_id?: string;
           racha_id: string;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
+          secondary_position?: Database["public"]["Enums"]["position"] | null;
           secondary_position_detail?:
             Database["public"]["Enums"]["position_detail"] | null;
           status?: Database["public"]["Enums"]["join_request_status"];
@@ -1315,12 +1330,15 @@ export type Database = {
         Update: {
           created_at?: string;
           id?: string;
+          plays_as?: Database["public"]["Enums"]["plays_as"];
+          primary_position?: Database["public"]["Enums"]["position"] | null;
           primary_position_detail?:
             Database["public"]["Enums"]["position_detail"] | null;
           profile_id?: string;
           racha_id?: string;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
+          secondary_position?: Database["public"]["Enums"]["position"] | null;
           secondary_position_detail?:
             Database["public"]["Enums"]["position_detail"] | null;
           status?: Database["public"]["Enums"]["join_request_status"];
@@ -1355,6 +1373,8 @@ export type Database = {
           is_active: boolean;
           is_super_star: boolean;
           joined_at: string;
+          last_outfield_stars: number | null;
+          last_outfield_super_star: boolean;
           plays_as: Database["public"]["Enums"]["plays_as"];
           primary_position: Database["public"]["Enums"]["position"] | null;
           primary_position_detail:
@@ -1373,6 +1393,8 @@ export type Database = {
           is_active?: boolean;
           is_super_star?: boolean;
           joined_at?: string;
+          last_outfield_stars?: number | null;
+          last_outfield_super_star?: boolean;
           plays_as: Database["public"]["Enums"]["plays_as"];
           primary_position?: Database["public"]["Enums"]["position"] | null;
           primary_position_detail?:
@@ -1390,6 +1412,8 @@ export type Database = {
           is_active?: boolean;
           is_super_star?: boolean;
           joined_at?: string;
+          last_outfield_stars?: number | null;
+          last_outfield_super_star?: boolean;
           plays_as?: Database["public"]["Enums"]["plays_as"];
           primary_position?: Database["public"]["Enums"]["position"] | null;
           primary_position_detail?:
@@ -1564,10 +1588,7 @@ export type Database = {
           display_name: string;
           email_verified_at: string | null;
           id: string;
-          plays_as: Database["public"]["Enums"]["plays_as"];
-          primary_position: Database["public"]["Enums"]["position"] | null;
           push_enabled: boolean;
-          secondary_position: Database["public"]["Enums"]["position"] | null;
           terms_accepted_at: string;
         };
         ComputedFields: never;
@@ -1579,10 +1600,7 @@ export type Database = {
           display_name: string;
           email_verified_at?: string | null;
           id: string;
-          plays_as: Database["public"]["Enums"]["plays_as"];
-          primary_position?: Database["public"]["Enums"]["position"] | null;
           push_enabled?: boolean;
-          secondary_position?: Database["public"]["Enums"]["position"] | null;
           terms_accepted_at: string;
         };
         Update: {
@@ -1593,10 +1611,7 @@ export type Database = {
           display_name?: string;
           email_verified_at?: string | null;
           id?: string;
-          plays_as?: Database["public"]["Enums"]["plays_as"];
-          primary_position?: Database["public"]["Enums"]["position"] | null;
           push_enabled?: boolean;
-          secondary_position?: Database["public"]["Enums"]["position"] | null;
           terms_accepted_at?: string;
         };
         Relationships: [];
@@ -2086,7 +2101,13 @@ export type Database = {
         Returns: number;
       };
       approve_join_request: {
-        Args: { p_request_id: string; p_stars: number; p_super_star: boolean };
+        Args: {
+          p_primary_position_detail?: Database["public"]["Enums"]["position_detail"];
+          p_request_id: string;
+          p_secondary_position_detail?: Database["public"]["Enums"]["position_detail"];
+          p_stars: number;
+          p_super_star: boolean;
+        };
         Returns: undefined;
       };
       assume_event_conduction: {
@@ -2129,6 +2150,11 @@ export type Database = {
           p_name: string;
           p_outfield_per_team: number;
           p_place: string;
+          p_plays_as?: Database["public"]["Enums"]["plays_as"];
+          p_primary_position?: Database["public"]["Enums"]["position"];
+          p_primary_position_detail?: Database["public"]["Enums"]["position_detail"];
+          p_secondary_position?: Database["public"]["Enums"]["position"];
+          p_secondary_position_detail?: Database["public"]["Enums"]["position_detail"];
           p_sort_by_arrival?: boolean;
           p_tie_return_order: Database["public"]["Enums"]["tie_return_order"];
           p_tie_rule: Database["public"]["Enums"]["tie_rule"];
@@ -2336,7 +2362,9 @@ export type Database = {
           id: string;
           plays_as: Database["public"]["Enums"]["plays_as"];
           primary_position: Database["public"]["Enums"]["position"];
+          primary_position_detail: Database["public"]["Enums"]["position_detail"];
           secondary_position: Database["public"]["Enums"]["position"];
+          secondary_position_detail: Database["public"]["Enums"]["position_detail"];
         }[];
       };
       list_my_join_requests: {
@@ -2375,6 +2403,7 @@ export type Database = {
           conductor_name: string;
           confirmed_count: number;
           confirmed_total: number;
+          goalkeeper_pays: boolean;
           id: string;
           is_paid: boolean;
           match_away_score: number;
@@ -2622,13 +2651,18 @@ export type Database = {
       };
       update_member: {
         Args: {
+          p_plays_as?: Database["public"]["Enums"]["plays_as"];
+          p_primary_position?: Database["public"]["Enums"]["position"];
+          p_primary_position_detail?: Database["public"]["Enums"]["position_detail"];
           p_profile_id: string;
           p_racha_id: string;
-          p_role: Database["public"]["Enums"]["member_role"];
-          p_stars: number;
-          p_super_star: boolean;
+          p_role?: Database["public"]["Enums"]["member_role"];
+          p_secondary_position?: Database["public"]["Enums"]["position"];
+          p_secondary_position_detail?: Database["public"]["Enums"]["position_detail"];
+          p_stars?: number;
+          p_super_star?: boolean;
         };
-        Returns: undefined;
+        Returns: Json;
       };
       update_racha_logistics: {
         Args: {

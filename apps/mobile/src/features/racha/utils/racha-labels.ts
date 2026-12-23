@@ -25,17 +25,6 @@ export const positionDetailFieldLabel = (
 /** No Avulso o seletor fica logo abaixo da zona, que já diz se é principal. */
 export const positionDetailZoneLabel = (zone: TPosition) => ZONE_PHRASE[zone];
 
-/** Na Solicitação o seletor fica abaixo da zona do Perfil, em leitura. */
-export const positionDetailJoinLabel = (zone: TPosition) =>
-  `${ZONE_PHRASE[zone]}, você joga de`;
-
-export const ZONE_NAME: Record<TPosition, string> = {
-  DEFENDER: "Defensor",
-  MIDFIELDER: "Meio-campo",
-  FORWARD: "Atacante",
-  ANY: "Todas",
-};
-
 /** Rótulo do leitor de tela: "Na defesa, principal". */
 export const positionDetailFieldA11yLabel = (
   zone: TPosition,

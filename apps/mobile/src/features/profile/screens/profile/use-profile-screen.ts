@@ -12,8 +12,10 @@ export function useProfileScreen() {
   const identity = profile && {
     displayName: profile.displayName,
     photoUrl: profile.photoUri,
-    playsAs: profile.playsAs,
-    primaryPosition: profile.primaryPosition,
+    // o Perfil não tem posição: sem Racha a carta sai sem sigla, e com Racha
+    // a sigla vem da carta
+    playsAs: "OUTFIELD" as const,
+    primaryPosition: null,
   };
 
   // Nome e foto vêm do perfil local. A carta só traz Overall e números.

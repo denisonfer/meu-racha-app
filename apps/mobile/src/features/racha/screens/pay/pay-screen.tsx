@@ -17,9 +17,9 @@ import {
   PAY_DUE,
   PAY_ERROR_TEXT,
   PAY_ERROR_TITLE,
+  PAY_EXEMPT_TITLE,
   PAY_NO_KEY_TEXT,
   PAY_NO_KEY_TITLE,
-  PAY_PAID_TEXT,
   PAY_PAID_TITLE,
   PAY_QR_FAILED_TEXT,
   PAY_QR_FAILED_TITLE,
@@ -54,6 +54,9 @@ export const PayScreen = () => {
     isRetrying,
     context,
     kind,
+    isExempt,
+    exemptText,
+    paidText,
     isWaitlisted,
     amountText,
     creditLeft,
@@ -94,7 +97,9 @@ export const PayScreen = () => {
           </Text>
 
           {kind === "paid" ? (
-            <StatusCard title={PAY_PAID_TITLE} text={PAY_PAID_TEXT} isSuccess />
+            <StatusCard title={PAY_PAID_TITLE} text={paidText} isSuccess />
+          ) : kind === "exempt" ? (
+            <StatusCard title={PAY_EXEMPT_TITLE} text={exemptText} />
           ) : (
             <>
               {isWaitlisted ? (
@@ -167,8 +172,8 @@ export const PayScreen = () => {
             </>
           )}
 
-          <View style={styles.divider} />
-          {receiptSection === "hidden" ? (
+          {isExempt ? null : <View style={styles.divider} />}
+          {isExempt ? null : receiptSection === "hidden" ? (
             <Text preset="small" color="muted" style={styles.center}>
               {PAY_REMINDER}
             </Text>

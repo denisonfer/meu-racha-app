@@ -13,6 +13,17 @@ name: Criar racha
     text: "Local"
     index: 1
 - inputText: "Quadra E2E"
+# a posição do Dono fica no fim do formulário; TODAS dispensa a secundária
+# com o teclado aberto, o arrasto do scrollUntilVisible começa no meio da tela, em cima do
+# botão, e não rola; e "TODAS" conta como visível atrás do rodapé. Arrasta a faixa do
+# formulário que sobra acima do botão até o fim.
+- repeat:
+    times: 5
+    commands:
+      - swipe:
+          start: "50%,45%"
+          end: "50%,15%"
+- tapOn: "TODAS"
 # sem hideKeyboard: no iOS ele é um arrasto no meio da tela, que cai em cima do botão do
 # rodapé e envia o formulário. O botão já fica visível acima do teclado.
 # o título da tela tem o mesmo nome do botão

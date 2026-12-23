@@ -51,7 +51,8 @@ export function useIncludeSortScreen() {
     if (isMissing && navigation.isFocused()) router.back();
   }, [isMissing, navigation]);
 
-  // quem já está num Time ou saiu não entra por aqui: Saída tem a Volta
+  // quem já está num Time ou saiu não entra por aqui: Saída tem a Volta,
+  // menos a de quem nunca teve lugar
   const unavailable = new Set<string>();
   for (const team of published?.teams ?? []) {
     for (const player of team.players) {
@@ -63,7 +64,8 @@ export function useIncludeSortScreen() {
     if (entry.profileId) unavailable.add(entry.profileId);
   }
   for (const person of published?.left ?? []) {
-    if (person.profileId) unavailable.add(person.profileId);
+    if (person.profileId && !person.needsInclusion)
+      unavailable.add(person.profileId);
   }
 
   const destination = published

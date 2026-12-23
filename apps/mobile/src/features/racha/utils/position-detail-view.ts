@@ -1,9 +1,13 @@
 import {
+  asksPositionDetail,
+  formatPlaysAs,
+  POSITION_DETAIL_LABELS,
   positionDetailOptions,
   type TPlaysAs,
   type TPosition,
   type TPositionDetail,
 } from "@meu-racha/domain";
+import type { TJoinRequest } from "../racha-types";
 import {
   POSITION_DETAIL_NO_CHOICE,
   positionDetailFieldA11yLabel,
@@ -48,6 +52,44 @@ export function positionDetailSlots(member: {
       },
     ];
   });
+}
+
+type TJoinPosition = Pick<
+  TJoinRequest,
+  | "playsAs"
+  | "primaryPosition"
+  | "secondaryPosition"
+  | "primaryPositionDetail"
+  | "secondaryPositionDetail"
+>;
+
+/** "Linha · DEF / ATA · Zagueiro": o que a pessoa pediu, com a subdivisão que veio. */
+export function joinPositionText(request: TJoinPosition): string {
+  const details = [
+    request.primaryPositionDetail,
+    request.secondaryPositionDetail,
+  ].flatMap((detail) => (detail ? [POSITION_DETAIL_LABELS[detail]] : []));
+  const text = formatPlaysAs(
+    request.playsAs,
+    request.primaryPosition,
+    request.secondaryPosition
+  );
+  return details.length > 0 ? `${text} · ${details.join(" / ")}` : text;
+}
+
+/** Só as subdivisões que o Racha exige e o pedido não trouxe: quem aprova completa. */
+export function missingDetailSlots(
+  request: TJoinPosition,
+  outfieldPerTeam: number
+): TPositionDetailSlot[] {
+  if (!asksPositionDetail(outfieldPerTeam)) return [];
+  return positionDetailSlots(request).filter(
+    (slot) =>
+      slot.options.length > 0 &&
+      (slot.slot === "primary"
+        ? request.primaryPositionDetail
+        : request.secondaryPositionDetail) === null
+  );
 }
 
 export const hasDetailChoice = (slots: TPositionDetailSlot[]) =>

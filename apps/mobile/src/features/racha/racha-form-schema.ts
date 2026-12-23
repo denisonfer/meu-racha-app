@@ -1,4 +1,5 @@
 import {
+  asksPositionDetail,
   MATCH_DURATION_MAX,
   MATCH_DURATION_MIN,
   MAX_WINS_MAX,
@@ -15,6 +16,7 @@ import {
   YELLOW_OUT_MIN,
 } from "@meu-racha/domain";
 import { z } from "zod";
+import { positionShape, refinePosition } from "./utils/position-schema";
 import {
   MATCH_DURATION_INVALID,
   MIN_AGE_INVALID,
@@ -83,21 +85,30 @@ export const buildRachaFormSchema = (nameRequiredMessage: string) =>
   });
 
 export const buildCreateRachaFormSchema = (nameRequiredMessage: string) =>
-  z.object({
-    name: rachaNameSchema(nameRequiredMessage),
-    place: z
-      .string()
-      .trim()
-      .min(1, PLACE_REQUIRED)
-      .max(PLACE_MAX, PLACE_TOO_LONG),
-    minAge: z
-      .number()
-      .int()
-      .min(MIN_AGE_MIN, MIN_AGE_INVALID)
-      .max(MIN_AGE_MAX, MIN_AGE_INVALID)
-      .nullable(),
-    rules: rachaRulesWithYellowCheck,
-  });
+  z
+    .object({
+      name: rachaNameSchema(nameRequiredMessage),
+      place: z
+        .string()
+        .trim()
+        .min(1, PLACE_REQUIRED)
+        .max(PLACE_MAX, PLACE_TOO_LONG),
+      minAge: z
+        .number()
+        .int()
+        .min(MIN_AGE_MIN, MIN_AGE_INVALID)
+        .max(MIN_AGE_MAX, MIN_AGE_INVALID)
+        .nullable(),
+      rules: rachaRulesWithYellowCheck,
+      ...positionShape,
+    })
+    .superRefine((value, ctx) =>
+      refinePosition(
+        value,
+        ctx,
+        asksPositionDetail(value.rules.outfieldPerTeam)
+      )
+    );
 
 export type TRachaForm = z.infer<ReturnType<typeof buildRachaFormSchema>>;
 export type TCreateRachaForm = z.infer<

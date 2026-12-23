@@ -219,7 +219,7 @@ begin
   v_racha := (v ->> 'racha')::uuid;
 
   perform pg_temp.as_(v_player);
-  insert into public.join_request (racha_id) values (v_racha) returning id into v_request;
+  insert into public.join_request (racha_id, plays_as, primary_position) values (v_racha, 'OUTFIELD', 'ANY') returning id into v_request;
 
   perform pg_temp.assert_that(
     pg_temp.ncount(v_owner, 'join_request', v_racha) = 1
@@ -292,7 +292,7 @@ begin
   v_racha := (v ->> 'racha')::uuid;
 
   perform pg_temp.as_(v_player);
-  insert into public.join_request (racha_id) values (v_racha) returning id into v_request;
+  insert into public.join_request (racha_id, plays_as, primary_position) values (v_racha, 'OUTFIELD', 'ANY') returning id into v_request;
 
   perform pg_temp.as_(v_owner);
   perform public.refuse_join_request(v_request);

@@ -5,7 +5,7 @@ import { theme } from "@/ui/theme";
 
 export type TPositionDetailFieldProps = {
   label: string;
-  // "Na defesa, principal": a zona e o lugar dela no Perfil
+  // "Na defesa, principal": a zona e se é principal ou secundária
   accessibilityLabel: string;
   options: { value: TPositionDetail; label: string }[];
   value: TPositionDetail | null;

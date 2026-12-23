@@ -8,11 +8,12 @@ import {
   Text,
 } from "@/ui/components";
 import { theme } from "@/ui/theme";
-import { PositionDetailSlots } from "../../components/position-detail-slots";
+import { PositionFields } from "../../components/position-fields";
 import { RoleChip } from "../../components/role-chip";
 import { StarsAndSuperStarField } from "../../components/stars-and-super-star-field";
 import { TMemberRole, TRachaMember } from "../../racha-types";
 import {
+  MEMBER_BACK_TO_OUTFIELD,
   POSITION_DETAIL_MEMBER_HINT,
   POSITION_DETAIL_SECTION,
   positionDetailMemberPending,
@@ -43,7 +44,10 @@ export const EditMemberForm = (props: TEditMemberFormProps) => {
     onSuperStarChange,
     role,
     onRoleChange,
-    detailSection,
+    isBackToOutfield,
+    positionSection,
+    isDetailPending,
+    changeNotices,
     isAdminCapped,
     capHint,
     canLearnPro,
@@ -68,40 +72,38 @@ export const EditMemberForm = (props: TEditMemberFormProps) => {
           {member.role !== "PLAYER" ? <RoleChip role={member.role} /> : null}
         </View>
 
-        {detailSection ? (
-          <View style={styles.card}>
-            <View style={styles.sectionHead}>
-              <Text preset="h3">{POSITION_DETAIL_SECTION}</Text>
-              <Text preset="small" color="muted">
-                {POSITION_DETAIL_MEMBER_HINT}
-              </Text>
-            </View>
-            {detailSection.isPending ? (
-              <NoticeBanner
-                tone="warning"
-                text={positionDetailMemberPending(member.displayName)}
-              />
-            ) : null}
-            <PositionDetailSlots
-              slots={detailSection.slots}
-              values={detailSection.values}
-              errors={{}}
-              onChange={detailSection.onChange}
-              isDisabled={isSaving}
-            />
+        <View style={styles.card}>
+          <View style={styles.sectionHead}>
+            <Text preset="h3">{POSITION_DETAIL_SECTION}</Text>
+            <Text preset="small" color="muted">
+              {POSITION_DETAIL_MEMBER_HINT}
+            </Text>
           </View>
-        ) : null}
+          {isDetailPending ? (
+            <NoticeBanner
+              tone="warning"
+              text={positionDetailMemberPending(member.displayName)}
+            />
+          ) : null}
+          <PositionFields {...positionSection} isDisabled={isSaving} />
+        </View>
 
         {hasCard ? (
           <View style={styles.card}>
-            <StarsAndSuperStarField
-              isGoalkeeper={isGoalkeeper}
-              stars={stars}
-              onStarsChange={onStarsChange}
-              isSuperStar={isSuperStar}
-              onSuperStarChange={onSuperStarChange}
-              isDisabled={isSaving}
-            />
+            {isBackToOutfield ? (
+              <Text preset="small" color="muted">
+                {MEMBER_BACK_TO_OUTFIELD}
+              </Text>
+            ) : (
+              <StarsAndSuperStarField
+                isGoalkeeper={isGoalkeeper}
+                stars={stars}
+                onStarsChange={onStarsChange}
+                isSuperStar={isSuperStar}
+                onSuperStarChange={onSuperStarChange}
+                isDisabled={isSaving}
+              />
+            )}
           </View>
         ) : null}
 
@@ -157,6 +159,10 @@ export const EditMemberForm = (props: TEditMemberFormProps) => {
       </ScrollView>
 
       <ScreenFooter>
+        {/* fora da rolagem: é o que a pessoa precisa ler antes de salvar */}
+        {changeNotices.length > 0 ? (
+          <NoticeBanner tone="warning" text={changeNotices.join(" ")} />
+        ) : null}
         {failureMessage ? (
           <Text preset="small" color="errorText" accessibilityRole="alert">
             {failureMessage}

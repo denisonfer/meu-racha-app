@@ -6,14 +6,11 @@ import {
   isNotTooOld,
   isOldEnough,
   isRealDate,
-  isValidPositionSet,
   MIN_AGE,
   PASSWORD_MIN,
 } from "@meu-racha/domain";
 import { z } from "zod";
 import type { TPickedImage } from "@/lib/image-picker";
-
-const POSITIONS = ["ANY", "DEFENDER", "MIDFIELDER", "FORWARD"] as const;
 
 export const signUpSchema = z
   .object({
@@ -30,9 +27,6 @@ export const signUpSchema = z
       .min(PASSWORD_MIN, `Mínimo de ${PASSWORD_MIN} caracteres`),
 
     // etapa 2
-    playsAs: z.enum(["OUTFIELD", "GOALKEEPER"]),
-    primaryPosition: z.enum(POSITIONS).nullable(),
-    secondaryPosition: z.enum(POSITIONS).nullable(),
     // nullable só pelo valor inicial do formulário: sem foto não avança
     photo: z
       .custom<TPickedImage>()
@@ -61,14 +55,6 @@ export const signUpSchema = z
   .refine((v) => isNotTooOld(dateMaskToISO(v.birthDate) ?? "", new Date()), {
     path: ["birthDate"],
     message: "Confira o ano de nascimento",
-  })
-  .refine((v) => v.playsAs !== "OUTFIELD" || v.primaryPosition !== null, {
-    path: ["primaryPosition"],
-    message: "Escolha sua posição principal",
-  })
-  .refine(isValidPositionSet, {
-    path: ["secondaryPosition"],
-    message: "Escolha uma secundária diferente da principal",
   });
 
 export type TSignUpFormInput = z.input<typeof signUpSchema>;
@@ -76,6 +62,6 @@ export type TSignUpForm = z.output<typeof signUpSchema>;
 
 export const stepFields = [
   ["displayName", "email", "password"],
-  ["playsAs", "primaryPosition", "secondaryPosition", "photo"],
+  ["photo"],
   ["birthDate", "acceptedTerms"],
 ] as const satisfies readonly (readonly (keyof TSignUpForm)[])[];

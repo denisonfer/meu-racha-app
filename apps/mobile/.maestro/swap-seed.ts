@@ -36,12 +36,14 @@ export function seedSwapRacha(ownerId: string, name: string, confirm: boolean) {
       const meta = JSON.stringify({
         display_name: p.displayName,
         birth_date: "1990-01-01",
-        plays_as: p.plays,
-        primary_position: p.plays === "OUTFIELD" ? "ANY" : null,
         terms_accepted: true,
       });
       return `('${p.id}'::uuid, '${meta}'::jsonb)`;
     })
+    .join(",");
+
+  const members = [{ id: ownerId, plays: "OUTFIELD" }, ...people]
+    .map((p) => `('${p.id}'::uuid, '${p.plays}'::public.plays_as)`)
     .join(",");
 
   psql(`
@@ -52,8 +54,8 @@ values ('${name}', '${code}', 'Quadra E2E', 20, 4);
 insert into public.member (racha_id, profile_id, role, plays_as, primary_position, stars)
 select r.id, p.id, (case when p.id = '${ownerId}' then 'OWNER' else 'PLAYER' end)::public.member_role,
   p.plays_as, case when p.plays_as = 'OUTFIELD' then 'ANY'::public.position end, case when p.plays_as = 'OUTFIELD' then 3 end
-from public.racha r, public.profile p
-where r.invite_code = '${code}' and p.id in (${[ownerId, ...people.map((p) => p.id)].map((id) => `'${id}'`).join(",")});
+from public.racha r, (values ${members}) as p(id, plays_as)
+where r.invite_code = '${code}';
 insert into public.event (
   racha_id, starts_on, starts_at, place, status, conductor_id, spot_limit, reminder_lead_hours,
   outfield_per_team, game_mode, max_consecutive_wins, tie_rule, tie_return_order,

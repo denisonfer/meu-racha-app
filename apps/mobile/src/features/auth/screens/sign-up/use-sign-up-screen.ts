@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { BackHandler } from "react-native";
 import type { TPickedImage } from "@/lib/image-picker";
 import { isSignedIn } from "../../hooks/use-session";
@@ -26,35 +26,22 @@ export function useSignUpScreen() {
     useSignUp();
   const queryClient = useQueryClient();
 
-  const { control, handleSubmit, trigger, getValues, setValue, setError } =
-    useForm<TSignUpFormInput, unknown, TSignUpForm>({
-      resolver: zodResolver(signUpSchema),
-      defaultValues: {
-        displayName: "",
-        email: "",
-        password: "",
-        playsAs: "OUTFIELD",
-        primaryPosition: null,
-        secondaryPosition: null,
-        photo: null,
-        birthDate: "",
-        acceptedTerms: false,
-      },
-      mode: "onBlur",
-    });
-
-  const playsAs = useWatch({ control, name: "playsAs" });
-  const primaryPosition = useWatch({ control, name: "primaryPosition" });
-
-  useEffect(() => {
-    if (playsAs === "GOALKEEPER") {
-      setValue("primaryPosition", null);
-      setValue("secondaryPosition", null);
-      return;
-    }
-
-    if (primaryPosition === "ANY") setValue("secondaryPosition", null);
-  }, [playsAs, primaryPosition, setValue]);
+  const { control, handleSubmit, trigger, getValues, setError } = useForm<
+    TSignUpFormInput,
+    unknown,
+    TSignUpForm
+  >({
+    resolver: zodResolver(signUpSchema),
+    defaultValues: {
+      displayName: "",
+      email: "",
+      password: "",
+      photo: null,
+      birthDate: "",
+      acceptedTerms: false,
+    },
+    mode: "onBlur",
+  });
 
   // a conta já existe: voltar desfaria só a tela, não o Cadastro
   useEffect(() => {

@@ -123,37 +123,43 @@ begin
 
   -- 1. Racha 7: aceito sem subdivisão; mesmo se vier, grava nulo
   perform set_config('request.jwt.claim.sub', v_dm::text, true);
-  insert into public.join_request (racha_id) values (v_r7);
+  insert into public.join_request (racha_id, plays_as, primary_position, secondary_position) values (v_r7, 'OUTFIELD', 'DEFENDER', 'MIDFIELDER');
   perform set_config('request.jwt.claim.sub', v_dm2::text, true);
-  insert into public.join_request (racha_id, primary_position_detail, secondary_position_detail)
-  values (v_r7, 'CENTER_BACK', 'ATTACKING_MID');
+  insert into public.join_request (racha_id, plays_as, primary_position, secondary_position,
+    primary_position_detail, secondary_position_detail)
+  values (v_r7, 'OUTFIELD', 'DEFENDER', 'MIDFIELDER', 'CENTER_BACK', 'ATTACKING_MID');
 
   -- 2. Racha 8: exige para cada zona DEFENSOR/MEIO_CAMPO e recusa a que não combina
   perform set_config('request.jwt.claim.sub', v_dm::text, true);
-  perform pg_temp.assert_that(pg_temp.err(format('insert into public.join_request (racha_id) values (%L)', v_r8))
+  perform pg_temp.assert_that(pg_temp.err(format($f$insert into public.join_request (racha_id, plays_as, primary_position, secondary_position)
+    values (%L, 'OUTFIELD', 'DEFENDER', 'MIDFIELDER')$f$, v_r8))
     = 'position_detail_required', 'Racha 8 sem subdivisão: position_detail_required');
-  perform pg_temp.assert_that(pg_temp.err(format($f$insert into public.join_request (racha_id, primary_position_detail)
-    values (%L, 'CENTER_BACK')$f$, v_r8)) = 'position_detail_required', 'Racha 8 sem a da secundária: position_detail_required');
-  perform pg_temp.assert_that(pg_temp.err(format($f$insert into public.join_request (racha_id, primary_position_detail,
-    secondary_position_detail) values (%L, 'DEFENSIVE_MID', 'ATTACKING_MID')$f$, v_r8)) = 'position_detail_mismatch',
+  perform pg_temp.assert_that(pg_temp.err(format($f$insert into public.join_request (racha_id, plays_as, primary_position, secondary_position, primary_position_detail)
+    values (%L, 'OUTFIELD', 'DEFENDER', 'MIDFIELDER', 'CENTER_BACK')$f$, v_r8)) = 'position_detail_required', 'Racha 8 sem a da secundária: position_detail_required');
+  perform pg_temp.assert_that(pg_temp.err(format($f$insert into public.join_request (racha_id, plays_as, primary_position, secondary_position, primary_position_detail,
+    secondary_position_detail) values (%L, 'OUTFIELD', 'DEFENDER', 'MIDFIELDER', 'DEFENSIVE_MID', 'ATTACKING_MID')$f$, v_r8)) = 'position_detail_mismatch',
     'Volante na zona DEFENSOR: position_detail_mismatch');
-  insert into public.join_request (racha_id, primary_position_detail, secondary_position_detail)
-  values (v_r8, 'CENTER_BACK', 'ATTACKING_MID');
+  insert into public.join_request (racha_id, plays_as, primary_position, secondary_position,
+    primary_position_detail, secondary_position_detail)
+  values (v_r8, 'OUTFIELD', 'DEFENDER', 'MIDFIELDER', 'CENTER_BACK', 'ATTACKING_MID');
 
   -- 3. TODAS não tem subdivisão; ATACANTE só responde pela secundária DEFENSOR
   perform set_config('request.jwt.claim.sub', v_any::text, true);
-  insert into public.join_request (racha_id) values (v_r8);
+  insert into public.join_request (racha_id, plays_as, primary_position) values (v_r8, 'OUTFIELD', 'ANY');
   perform set_config('request.jwt.claim.sub', v_fd::text, true);
-  perform pg_temp.assert_that(pg_temp.err(format('insert into public.join_request (racha_id) values (%L)', v_r8))
+  perform pg_temp.assert_that(pg_temp.err(format($f$insert into public.join_request (racha_id, plays_as, primary_position, secondary_position)
+    values (%L, 'OUTFIELD', 'FORWARD', 'DEFENDER')$f$, v_r8))
     = 'position_detail_required', 'ATACANTE/DEFENSOR em Racha 8 responde pela secundária');
-  perform pg_temp.assert_that(pg_temp.err(format($f$insert into public.join_request (racha_id, primary_position_detail,
-    secondary_position_detail) values (%L, 'CENTER_BACK', 'LEFT_BACK')$f$, v_r8)) = 'position_detail_mismatch',
+  perform pg_temp.assert_that(pg_temp.err(format($f$insert into public.join_request (racha_id, plays_as, primary_position, secondary_position, primary_position_detail,
+    secondary_position_detail) values (%L, 'OUTFIELD', 'FORWARD', 'DEFENDER', 'CENTER_BACK', 'LEFT_BACK')$f$, v_r8)) = 'position_detail_mismatch',
     'subdivisão na zona ATACANTE: position_detail_mismatch');
-  insert into public.join_request (racha_id, secondary_position_detail) values (v_r8, 'LEFT_BACK');
+  insert into public.join_request (racha_id, plays_as, primary_position, secondary_position, secondary_position_detail)
+  values (v_r8, 'OUTFIELD', 'FORWARD', 'DEFENDER', 'LEFT_BACK');
 
   perform set_config('request.jwt.claim.sub', v_dm2::text, true);
-  insert into public.join_request (racha_id, primary_position_detail, secondary_position_detail)
-  values (v_r8, 'LEFT_BACK', 'DEFENSIVE_MID');
+  insert into public.join_request (racha_id, plays_as, primary_position, secondary_position,
+    primary_position_detail, secondary_position_detail)
+  values (v_r8, 'OUTFIELD', 'DEFENDER', 'MIDFIELDER', 'LEFT_BACK', 'DEFENSIVE_MID');
 
   reset role;
 
@@ -166,7 +172,7 @@ begin
     from public.join_request where racha_id = v_r8 and profile_id = v_any), 'TODAS: nada gravado');
   raise notice 'PASS: Solicitação em Racha 7 (nulo) e Racha 8 (exige, recusa incompatível, TODAS/ATACANTE)';
 
-  -- 4. Aprovação copia; se a zona do Perfil mudou, a que não combina entra nula
+  -- 4. Aprovação copia o pedido e recusa enquanto faltar subdivisão exigida
   perform set_config('request.jwt.claim.sub', v_owner::text, true);
   select id into v_req from public.join_request where racha_id = v_r8 and profile_id = v_dm;
   perform public.approve_join_request(v_req, 3::smallint, false);
@@ -180,25 +186,29 @@ begin
   perform pg_temp.assert_that(v_m.primary_position_detail is null and v_m.secondary_position_detail = 'LEFT_BACK',
     'ATACANTE/DEFENSOR: só a secundária');
 
-  update public.profile set primary_position = 'MIDFIELDER', secondary_position = 'FORWARD' where id = v_dm2;
+  -- pedido antigo, de antes de a subdivisão ser exigida (o UPDATE não passa pelo gatilho)
+  update public.join_request set primary_position_detail = null where racha_id = v_r8 and profile_id = v_dm2;
   select id into v_req from public.join_request where racha_id = v_r8 and profile_id = v_dm2;
-  perform public.approve_join_request(v_req, 3::smallint, false);
+  perform pg_temp.assert_that(pg_temp.err(format('select public.approve_join_request(%L, 3::smallint, false)', v_req))
+    = 'position_detail_required', 'pedido sem subdivisão exigida não aprova');
+  perform public.approve_join_request(v_req, 3::smallint, false, 'RIGHT_BACK');
   select * into v_m from public.member where racha_id = v_r8 and profile_id = v_dm2;
-  perform pg_temp.assert_that(v_m.is_active and v_m.primary_position = 'MIDFIELDER'
-    and v_m.primary_position_detail is null and v_m.secondary_position_detail is null,
-    'Perfil mudou de zona: aprovação conclui com subdivisões nulas');
+  perform pg_temp.assert_that(v_m.is_active and v_m.primary_position = 'DEFENDER'
+    and v_m.primary_position_detail = 'RIGHT_BACK' and v_m.secondary_position_detail = 'DEFENSIVE_MID',
+    'quem aprova completa a subdivisão que falta');
   perform pg_temp.assert_that((select status from public.join_request where id = v_req) = 'APPROVED', 'pedido aprovado');
 
   -- reativação sobrescreve as duas subdivisões
   update public.member set is_active = false where racha_id = v_r8 and profile_id = v_dm;
   delete from public.join_request where racha_id = v_r8 and profile_id = v_dm;
-  insert into public.join_request (racha_id, profile_id, primary_position_detail, secondary_position_detail)
-  values (v_r8, v_dm, 'LEFT_BACK', 'DEFENSIVE_MID') returning id into v_req;
+  insert into public.join_request (racha_id, profile_id, plays_as, primary_position, secondary_position,
+    primary_position_detail, secondary_position_detail)
+  values (v_r8, v_dm, 'OUTFIELD', 'DEFENDER', 'MIDFIELDER', 'LEFT_BACK', 'DEFENSIVE_MID') returning id into v_req;
   perform public.approve_join_request(v_req, 3::smallint, false);
   select * into v_m from public.member where racha_id = v_r8 and profile_id = v_dm;
   perform pg_temp.assert_that(v_m.is_active and v_m.primary_position_detail = 'LEFT_BACK'
     and v_m.secondary_position_detail = 'DEFENSIVE_MID', 'reativação sobrescreve as subdivisões');
-  raise notice 'PASS: aprovação copia, zera a que não combina com a zona atual e sobrescreve na reativação';
+  raise notice 'PASS: aprovação copia, exige a que falta e sobrescreve na reativação';
 end $$;
 
 -- ============================================================

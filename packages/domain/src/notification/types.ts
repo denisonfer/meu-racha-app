@@ -16,6 +16,7 @@ export const NOTIFICATION_KINDS = [
   "presence_reminder",
   "receipt_queued",
   "receipt_rejected",
+  "attendance_changed",
 ] as const;
 
 export type TNotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -33,6 +34,14 @@ export type TNotificationTarget = (typeof NOTIFICATION_TARGETS)[number];
 export const NOTIFICATION_ROLES = ["ADMIN", "PLAYER"] as const;
 
 export type TNotificationRole = (typeof NOTIFICATION_ROLES)[number];
+
+export const NOTIFICATION_ATTENDANCE_STATUSES = [
+  "confirmed",
+  "waitlisted",
+] as const;
+
+export type TNotificationAttendanceStatus =
+  (typeof NOTIFICATION_ATTENDANCE_STATUSES)[number];
 
 export const NOTIFICATION_RESOLUTION_STATUSES = [
   "approved",
@@ -62,6 +71,7 @@ export type TNotificationPayload = {
   validUntil?: string;
   receiptId?: string;
   playerName?: string;
+  attendanceStatus?: TNotificationAttendanceStatus;
   change?: TNotificationChange;
 };
 

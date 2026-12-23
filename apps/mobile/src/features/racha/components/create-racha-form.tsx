@@ -1,10 +1,15 @@
 import { DEFAULT_MIN_AGE, TRachaRules } from "@meu-racha/domain";
-import { PropsWithChildren, RefObject } from "react";
+import { RefObject } from "react";
 import { Control } from "react-hook-form";
 import { TextInput } from "react-native";
 import { FormInput } from "@/ui/components";
 import { TCreateRachaForm } from "../racha-form-schema";
+import type {
+  TPositionErrors,
+  TPositionValues,
+} from "../utils/position-schema";
 import { OptionalNumberField } from "./optional-number-field";
+import { OwnPositionSection } from "./own-position-section";
 import { RachaFormScroll } from "./racha-form-scroll";
 import { RulesSection } from "./rules-section";
 
@@ -15,6 +20,9 @@ export type TCreateRachaFormProps = {
   minAge: number | null;
   setMinAge: (value: number | null) => void;
   minAgeError?: string;
+  position: TPositionValues;
+  setPosition: (patch: Partial<TPositionValues>) => void;
+  positionErrors: TPositionErrors;
   rules: TRachaRules;
   summary: string[];
   setRule: <K extends keyof TRachaRules>(key: K, value: TRachaRules[K]) => void;
@@ -32,6 +40,9 @@ export const CreateRachaForm = ({
   setMinAge,
   minAgeError,
   minAgeRestoreValue = DEFAULT_MIN_AGE,
+  position,
+  setPosition,
+  positionErrors,
   rules,
   summary,
   setRule,
@@ -42,14 +53,12 @@ export const CreateRachaForm = ({
   isDisabled,
   isNameAutoFocused = false,
   isRulesHintVisible = true,
-  children,
-}: TCreateRachaFormProps &
-  PropsWithChildren<{
-    isDisabled: boolean;
-    isNameAutoFocused?: boolean;
-    isRulesHintVisible?: boolean;
-    minAgeRestoreValue?: number;
-  }>) => (
+}: TCreateRachaFormProps & {
+  isDisabled: boolean;
+  isNameAutoFocused?: boolean;
+  isRulesHintVisible?: boolean;
+  minAgeRestoreValue?: number;
+}) => (
   <RachaFormScroll>
     <FormInput
       ref={nameRef}
@@ -93,6 +102,12 @@ export const CreateRachaForm = ({
       yellowOutError={yellowOutError}
       isHintVisible={isRulesHintVisible}
     />
-    {children}
+    <OwnPositionSection
+      outfieldPerTeam={rules.outfieldPerTeam}
+      values={position}
+      errors={positionErrors}
+      isDisabled={isDisabled}
+      onChange={setPosition}
+    />
   </RachaFormScroll>
 );

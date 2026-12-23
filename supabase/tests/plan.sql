@@ -81,7 +81,7 @@ $$;
 create function pg_temp.create_racha(p_name text) returns text
 language sql as $$
   select pg_temp.err(format(
-    'select (public.create_racha(%L, 3::smallint, ''WINNER_STAYS'', 2::smallint, ''BOTH_OUT'', ''TEAM_ORDER'', false, ''Quadra'')).id',
+    'select (public.create_racha(%L, 3::smallint, ''WINNER_STAYS'', 2::smallint, ''BOTH_OUT'', ''TEAM_ORDER'', false, ''Quadra'', p_plays_as => ''GOALKEEPER'')).id',
     p_name
   ))
 $$;

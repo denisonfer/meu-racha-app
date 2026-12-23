@@ -177,7 +177,11 @@ describe("parsePublishedSort", () => {
       }),
     ]);
     expect(sort.left).toEqual([
-      expect.objectContaining({ displayName: "Jogador B", didAttend: false }),
+      expect.objectContaining({
+        displayName: "Jogador B",
+        didAttend: false,
+        needsInclusion: true,
+      }),
     ]);
     expect(sort.nextArrival).toEqual({
       kind: "queue",

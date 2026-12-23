@@ -7,6 +7,7 @@ import type {
   TRachaRules,
 } from "@meu-racha/domain";
 import type { Database } from "@/lib/database.types";
+import type { TPositionValues } from "./utils/position-schema";
 
 export type {
   TEventMatch,
@@ -117,12 +118,6 @@ export type TInvite = {
   outfieldPerTeam: number;
 };
 
-export type TMyPositions = {
-  playsAs: TPlaysAs;
-  primaryPosition: TPosition | null;
-  secondaryPosition: TPosition | null;
-};
-
 export type TMyJoinRequest = {
   rachaId: string;
   rachaName: string;
@@ -136,6 +131,9 @@ export type TJoinRequest = {
   playsAs: TPlaysAs;
   primaryPosition: TPosition | null;
   secondaryPosition: TPosition | null;
+  // nula em pedido de antes da posição por Racha, ou de quando o Racha era menor
+  primaryPositionDetail: TPositionDetail | null;
+  secondaryPositionDetail: TPositionDetail | null;
 };
 
 export type TRachaMember = {
@@ -148,7 +146,6 @@ export type TRachaMember = {
   secondaryPosition: TPosition | null;
   stars: number | null;
   isSuperStar: boolean;
-  // subdivisão neste Racha; o Perfil não tem
   primaryPositionDetail: TPositionDetail | null;
   secondaryPositionDetail: TPositionDetail | null;
   // quem eu bloqueei: some de Membros, continua nas telas do jogo
@@ -160,11 +157,21 @@ export type TPositionDetails = {
   secondary: TPositionDetail | null;
 };
 
+/** Só o que mudou: campo ausente deixa o banco como está. */
 export type TMemberUpdate = {
-  stars: number | null;
-  isSuperStar: boolean;
-  // null mantém o Cargo
-  role: TMemberRole | null;
+  stars?: number;
+  isSuperStar?: boolean;
+  role?: TMemberRole;
+  // Onde joga, Posição e subdivisão são um grupo só
+  position?: TPositionValues;
+};
+
+/** O que a edição fez na Presença do Evento sem Sorteio confirmado. */
+export type TMemberUpdateResult = {
+  previousStatus: TAttendanceStatus | null;
+  newStatus: TAttendanceStatus | null;
+  // vem verdadeiro em qualquer edição: só interessa quando a posição mudou
+  teamsPublished: boolean;
 };
 
 export type TRachaNotice = {
@@ -209,6 +216,8 @@ export type TOpenEvent = {
   price: number | null;
   spotLimit: number | null;
   payerTarget: number | null;
+  /** A regra do Evento; a do Racha pode ter mudado depois. */
+  goalkeeperPays: boolean;
   /** Só Dono e Admin recebem a chave. */
   pixKey: string | null;
   pixKeyHolder: string | null;

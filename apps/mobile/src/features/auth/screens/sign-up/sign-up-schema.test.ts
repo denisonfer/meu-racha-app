@@ -12,9 +12,6 @@ const valid = {
   displayName: "Denison",
   email: "denison@example.com",
   password: "senha-forte",
-  playsAs: "GOALKEEPER" as const,
-  primaryPosition: null,
-  secondaryPosition: null,
   photo: PHOTO,
   birthDate: "01/01/1991",
   acceptedTerms: true,
@@ -36,7 +33,8 @@ describe("foto no Cadastro", () => {
     ]);
   });
 
-  test("com foto, aceita", () => {
+  test("com foto, aceita sem pedir Onde joga (1)", () => {
     expect(signUpSchema.safeParse(valid).success).toBe(true);
+    expect(stepFields.flat()).not.toContain("playsAs");
   });
 });

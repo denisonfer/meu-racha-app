@@ -30,6 +30,8 @@ type TAttendanceRowProps = {
   didAttend: boolean;
   isPaid: boolean;
   showPaid: boolean;
+  /** O cabeçalho tem PAGO: sem a caixa, o espaço fica vazio e VEIO não muda de coluna. */
+  hasPaidColumn: boolean;
   isPaidLocked: boolean;
   /** Rótulo do Pagou travado quando o motivo não é óbvio (pago pelo comprovante). */
   paidLockedLabel?: string;
@@ -65,6 +67,7 @@ const AttendanceRowView = ({
   didAttend,
   isPaid,
   showPaid,
+  hasPaidColumn,
   isPaidLocked,
   paidLockedLabel,
   isAttendedDisabled,
@@ -120,7 +123,9 @@ const AttendanceRowView = ({
             </Text>
           </View>
         ) : null}
-        <View style={styles.divider} />
+        {isGoalkeeper || stars != null || isSuperStar ? (
+          <View style={styles.divider} />
+        ) : null}
         {isGoalkeeper ? (
           <Text style={styles.gol}>GOL</Text>
         ) : stars != null ? (
@@ -218,6 +223,8 @@ const AttendanceRowView = ({
                   isDisabled={isPaidDisabled || isPaidLocked || isChecksBusy}
                 />
               </View>
+            ) : hasPaidColumn ? (
+              <View style={styles.checkSlot} />
             ) : null}
           </View>
         ) : null}

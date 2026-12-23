@@ -9,18 +9,40 @@ import {
 const ROLES: TMemberRole[] = ["OWNER", "ADMIN", "PLAYER"];
 
 describe("memberPermissions", () => {
-  test("Jogador não abre ninguém", () => {
+  test("Jogador só abre a si mesmo, e só com a posição", () => {
     for (const target of ROLES)
-      for (const isSelf of [true, false])
-        for (const isGoalkeeper of [true, false])
-          expect(
-            memberPermissions("PLAYER", target, isSelf, isGoalkeeper).canOpen
-          ).toBe(false);
+      for (const isGoalkeeper of [true, false])
+        expect(
+          memberPermissions("PLAYER", target, false, isGoalkeeper).canOpen
+        ).toBe(false);
+    for (const isGoalkeeper of [true, false])
+      expect(memberPermissions("PLAYER", "PLAYER", true, isGoalkeeper)).toEqual(
+        {
+          canOpen: true,
+          canEditPosition: true,
+          canEditStars: false,
+          canChangeRole: false,
+          canExpel: false,
+          canTransferOwnership: false,
+        }
+      );
+  });
+
+  test("Dono e Admin mudam a posição de qualquer Membro, inclusive a do Dono", () => {
+    for (const viewer of ["OWNER", "ADMIN"] as const)
+      for (const target of ROLES)
+        for (const isSelf of [true, false])
+          for (const isGoalkeeper of [true, false])
+            expect(
+              memberPermissions(viewer, target, isSelf, isGoalkeeper)
+                .canEditPosition
+            ).toBe(true);
   });
 
   test("Dono edita tudo de um Jogador de linha", () => {
     expect(memberPermissions("OWNER", "PLAYER", false, false)).toEqual({
       canOpen: true,
+      canEditPosition: true,
       canEditStars: true,
       canChangeRole: true,
       canExpel: true,
@@ -28,9 +50,10 @@ describe("memberPermissions", () => {
     });
   });
 
-  test("Dono na própria linha: só as Estrelas", () => {
+  test("Dono na própria linha: posição e Estrelas", () => {
     expect(memberPermissions("OWNER", "OWNER", true, false)).toEqual({
       canOpen: true,
+      canEditPosition: true,
       canEditStars: true,
       canChangeRole: false,
       canExpel: false,
@@ -38,13 +61,10 @@ describe("memberPermissions", () => {
     });
   });
 
-  test("Dono Goleiro na própria linha não tem o que editar", () => {
-    expect(memberPermissions("OWNER", "OWNER", true, true).canOpen).toBe(false);
-  });
-
   test("Dono diante de um Goleiro: Cargo e Expulsar, sem Estrelas", () => {
     expect(memberPermissions("OWNER", "PLAYER", false, true)).toEqual({
       canOpen: true,
+      canEditPosition: true,
       canEditStars: false,
       canChangeRole: true,
       canExpel: true,
@@ -55,6 +75,7 @@ describe("memberPermissions", () => {
   test("Admin diante de um Jogador: Estrelas e Expulsar, sem Cargo", () => {
     expect(memberPermissions("ADMIN", "PLAYER", false, false)).toEqual({
       canOpen: true,
+      canEditPosition: true,
       canEditStars: true,
       canChangeRole: false,
       canExpel: true,
@@ -62,9 +83,10 @@ describe("memberPermissions", () => {
     });
   });
 
-  test("Admin diante de outro Admin: só as Estrelas", () => {
+  test("Admin diante de outro Admin: posição e Estrelas", () => {
     expect(memberPermissions("ADMIN", "ADMIN", false, false)).toEqual({
       canOpen: true,
+      canEditPosition: true,
       canEditStars: true,
       canChangeRole: false,
       canExpel: false,
@@ -72,9 +94,10 @@ describe("memberPermissions", () => {
     });
   });
 
-  test("Admin diante do Dono: só as Estrelas", () => {
+  test("Admin diante do Dono: posição e Estrelas", () => {
     expect(memberPermissions("ADMIN", "OWNER", false, false)).toEqual({
       canOpen: true,
+      canEditPosition: true,
       canEditStars: true,
       canChangeRole: false,
       canExpel: false,
@@ -82,16 +105,10 @@ describe("memberPermissions", () => {
     });
   });
 
-  test("Admin diante de outro Admin Goleiro não tem o que editar", () => {
-    expect(memberPermissions("ADMIN", "ADMIN", false, true).canOpen).toBe(
-      false
-    );
-  });
-
-  test("Admin não abre a própria linha", () => {
-    expect(memberPermissions("ADMIN", "ADMIN", true, false).canOpen).toBe(
-      false
-    );
+  test("Admin na própria linha muda a posição, não as Estrelas", () => {
+    const own = memberPermissions("ADMIN", "ADMIN", true, false);
+    expect(own.canOpen).toBe(true);
+    expect(own.canEditStars).toBe(false);
   });
 
   test("ninguém expulsa o Dono nem a si", () => {

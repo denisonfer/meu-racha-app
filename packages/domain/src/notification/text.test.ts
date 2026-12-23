@@ -27,7 +27,7 @@ function notice(
 }
 
 describe("notificationText", () => {
-  test("as 17 frases do catálogo", () => {
+  test("as 18 frases do catálogo", () => {
     expect(notificationText(notice("join_request"))).toBe(
       "Diego pediu para entrar"
     );
@@ -93,6 +93,25 @@ describe("notificationText", () => {
         })
       )
     ).toBe("Abriu vaga: sua Presença no sáb 10/10 está confirmada");
+    expect(
+      notificationText(
+        notice("attendance_changed", {
+          payload: { eventDate: "2026-10-10", attendanceStatus: "waitlisted" },
+        })
+      )
+    ).toBe("Sua posição mudou: Lista de espera no sáb 10/10");
+    expect(
+      notificationText(
+        notice("attendance_changed", {
+          payload: { eventDate: "2026-10-10", attendanceStatus: "confirmed" },
+        })
+      )
+    ).toBe("Sua posição mudou: Presença confirmada no sáb 10/10");
+    expect(() =>
+      notificationText(
+        notice("attendance_changed", { payload: { eventDate: "2026-10-10" } })
+      )
+    ).toThrow();
     expect(
       notificationText(
         notice("credit_created", {
@@ -226,7 +245,7 @@ describe("notificationText", () => {
 });
 
 describe("notificationFamily", () => {
-  test("agrupa os 17 kinds", () => {
+  test("agrupa os 18 kinds", () => {
     const families: Record<TNotificationKind, TNotificationFamily> = {
       join_request: "racha",
       join_approved: "racha",
@@ -238,6 +257,7 @@ describe("notificationFamily", () => {
       event_changed: "event",
       event_cancelled: "event",
       waitlist_promoted: "event",
+      attendance_changed: "event",
       sort_confirmed: "team",
       team_changed: "team",
       conduction_taken: "team",

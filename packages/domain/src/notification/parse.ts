@@ -5,6 +5,7 @@ import type {
   TNotificationResolution,
 } from "./types";
 import {
+  NOTIFICATION_ATTENDANCE_STATUSES,
   NOTIFICATION_KINDS,
   NOTIFICATION_RESOLUTION_STATUSES,
   NOTIFICATION_ROLES,
@@ -87,6 +88,12 @@ function payload(value: unknown): TNotificationPayload {
   if ("valid_until" in raw) parsed.validUntil = str(raw.valid_until);
   if ("receipt_id" in raw) parsed.receiptId = str(raw.receipt_id);
   if ("player_name" in raw) parsed.playerName = str(raw.player_name);
+  if ("status" in raw) {
+    parsed.attendanceStatus = oneOf(
+      raw.status,
+      NOTIFICATION_ATTENDANCE_STATUSES
+    );
+  }
   if ("change" in raw) parsed.change = change(raw.change);
   return parsed;
 }

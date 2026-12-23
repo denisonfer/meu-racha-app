@@ -98,6 +98,16 @@ export function notificationText(n: TNotification): string {
       return `${actor(n.actorName)} assumiu a condução`;
     case "waitlist_promoted":
       return `Abriu vaga: sua Presença no ${civilPhrase(n.payload.eventDate)} está confirmada`;
+    case "attendance_changed": {
+      const { attendanceStatus, eventDate } = n.payload;
+      if (!attendanceStatus) throw invalid();
+      // a lista corta em 2 linhas: situação e data precisam vir antes do corte
+      const change =
+        attendanceStatus === "waitlisted"
+          ? "Lista de espera"
+          : "Presença confirmada";
+      return `Sua posição mudou: ${change} no ${civilPhrase(eventDate)}`;
+    }
     case "credit_created":
       return credit(n.payload);
     case "presence_reminder": {
@@ -136,6 +146,7 @@ export function notificationFamily(
     case "event_changed":
     case "event_cancelled":
     case "waitlist_promoted":
+    case "attendance_changed":
     case "presence_reminder":
       return "event";
     case "sort_confirmed":

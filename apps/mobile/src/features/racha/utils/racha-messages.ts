@@ -76,6 +76,8 @@ export const adminLimitHint = (limit: number) =>
 export const adminLimitReached = (limit: number) =>
   `Já são ${limit} admins, o máximo no plano grátis.`;
 export const MEMBER_SAVED = RACHA_SAVED;
+export const MEMBER_BACK_TO_OUTFIELD =
+  "Ao salvar, voltam as Estrelas e a Super Estrela da última vez na linha. Quem nunca foi avaliado começa com 3 Estrelas. Depois dá para mudar.";
 export const SAVE_MEMBER_FAILED = SAVE_RACHA_FAILED;
 export const MEMBER_EXPELLED = (name: string) =>
   `${name} foi removido do racha.`;
@@ -166,6 +168,15 @@ export const PAY_PAID_VIA_RECEIPT_TEXT =
   "Seu comprovante foi aceito e o pagamento está registrado. Nada a fazer.";
 export const payPaidText = (viaReceipt: boolean) =>
   viaReceipt ? PAY_PAID_VIA_RECEIPT_TEXT : PAY_PAID_TEXT;
+export const PAY_EXEMPT_TITLE = "Goleiro não paga este Evento";
+export const PAY_EXEMPT_TEXT =
+  "O app não aceita pagamento nem comprovante seu aqui. Se você já enviou algum valor, acerte com o Dono.";
+export const PAY_EXEMPT_RECEIPT_TEXT =
+  "Seu comprovante foi enviado e o Dono ainda vai conferir.";
+export const PAY_EXEMPT_PAID_TEXT =
+  "Sua diária está registrada. Goleiro não paga este Evento, então qualquer acerto é direto com o Dono.";
+export const ATTENDANCE_EXEMPT_PAID = "Diária paga";
+export const SORT_LINE_WITHOUT_POSITION = "Linha";
 export const PAY_ROW_DAILY = "Diária";
 export const PAY_ROW_CREDIT = "Crédito";
 export const PAY_ERROR_TITLE = "Não deu pra abrir o pagamento";
@@ -293,8 +304,8 @@ export const ATTENDANCE_MONTHLY_HINT =
 export const ATTENDANCE_MONTHLY_SAVE = "Salvar";
 export const ATTENDANCE_GUEST_NAME_REQUIRED = "Como querem chamar o avulso?";
 export const ATTENDANCE_GUEST_STARS_REQUIRED = "Escolha as Estrelas";
-export const ATTENDANCE_GUEST_PRIMARY_REQUIRED = "Escolha a posição principal";
-export const ATTENDANCE_GUEST_SECONDARY_REQUIRED =
+export const POSITION_PRIMARY_REQUIRED = "Escolha a posição principal";
+export const POSITION_SECONDARY_REQUIRED =
   "Escolha uma secundária diferente da principal";
 
 export const SORT_ROSTER_CHANGED = "A lista mudou. Sorteie novamente.";
@@ -331,16 +342,14 @@ export const POSITION_DETAIL_BLOCKED =
   "Complete as posições pendentes para sortear.";
 export const POSITION_DETAIL_GUEST_HINT =
   "A subdivisão do Avulso vale só para este Evento.";
-export const POSITION_DETAIL_PROFILE_HINT =
-  "Isso vale só para este Racha. Seu Perfil não muda. Para trocar a posição ampla, edite o Perfil.";
-export const POSITION_DETAIL_JOIN_TEXT =
-  "Neste Racha, defesa e meio-campo se dividem. Diga onde você joga em cada um.";
-export const positionDetailJoinKicker = (outfieldPerTeam: number) =>
-  `${outfieldPerTeam} na linha por Time`;
-export const POSITION_DETAIL_LOAD_FAILED =
-  "Não deu pra ler as posições do seu Perfil.";
-export const POSITION_DETAIL_MEMBER_HINT =
-  "Zonas do Perfil. Só a subdivisão é deste Racha.";
+export const POSITION_OWN_HINT =
+  "Vale só para este Racha. Depois você muda em Membros, no seu nome.";
+export const POSITION_INCOMPLETE = "Complete a posição para continuar.";
+export const positionDetailWhy = (outfieldPerTeam: number) =>
+  `São ${outfieldPerTeam} na linha por Time, então defesa e meio-campo se dividem.`;
+export const POSITION_DETAIL_MEMBER_HINT = "Vale só para este Racha.";
+export const POSITION_APPROVE_MISSING =
+  "Falta a subdivisão neste pedido. Escolha para aprovar.";
 export const POSITION_DETAIL_SECTION = "Posição neste Racha";
 export const POSITION_DETAIL_COMPLETE = "Completar";
 export const POSITION_DETAIL_SELF_TITLE = "Complete sua posição.";
@@ -350,7 +359,6 @@ export const POSITION_DETAIL_PRESENCE_TEXT =
 export const positionDetailSelfText = (outfieldPerTeam: number) =>
   `Este Racha tem ${outfieldPerTeam} na linha por Time e divide defesa e meio-campo.`;
 export const POSITION_DETAIL_SHEET_TITLE = "Sua posição neste Racha";
-export const POSITION_DETAIL_SHEET_TEXT = "Seu Perfil não muda.";
 export const positionDetailPendingTitle = (count: number) =>
   count === 1
     ? "1 jogador sem subdivisão."
@@ -418,6 +426,9 @@ export function sortErrorMessage(code: string): string {
       return ATTENDANCE_SPOT_LIMIT;
     case "position_detail_required":
       return POSITION_DETAIL_REQUIRED;
+    case "position_required":
+    case "position_invalid":
+      return POSITION_INCOMPLETE;
     case "position_detail_mismatch":
       return POSITION_DETAIL_MISMATCH;
     case "position_detail_pending":
@@ -1519,6 +1530,8 @@ export const receiptErrorMessage = (error: unknown): string => {
       return "Seu pagamento já está registrado.";
     case "receipt_not_in_event":
       return "Só quem está confirmado ou na espera pode enviar comprovante.";
+    case "payment_exempt":
+      return PAY_EXEMPT_TITLE;
     case "receipt_nothing_due":
       return "Não há nada a pagar nesta diária.";
     case "receipt_no_pix_key":

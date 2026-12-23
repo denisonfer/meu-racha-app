@@ -5,7 +5,9 @@ import { PAY_DUE, PAY_ROW_CREDIT, PAY_ROW_DAILY } from "./racha-messages";
 export type TPaymentRow = { label: string; value: string; isTotal?: boolean };
 
 export type TPaymentView = {
-  kind: "due" | "coveredByCredit" | "noKey" | "paid";
+  kind: "due" | "coveredByCredit" | "noKey" | "paid" | "exempt";
+  /** Goleiro que não paga neste Evento, mas já pagou ou enviou comprovante. */
+  isExempt: boolean;
   amountDue: number;
   /** Crédito que sobra depois de pagar a diária (só em `coveredByCredit`). */
   creditLeft: number;
@@ -17,12 +19,16 @@ export type TPaymentView = {
   receiptCard: "default" | "awaitingOwner" | "paidViaReceipt" | "hidden";
 };
 
-type TReceiptState = Pick<TPaymentView, "receiptSection" | "receiptCard">;
+type TReceiptState = Pick<
+  TPaymentView,
+  "receiptSection" | "receiptCard" | "isExempt"
+>;
 
 const reais = (value: number) => `R$ ${value}`;
 
 function receiptState(payment: TPayment): TReceiptState {
   const { receiptBlockReason: reason, receiptStatus: status } = payment;
+  const isExempt = reason === "payment_exempt";
   const receiptSection =
     reason == null
       ? "available"
@@ -37,8 +43,10 @@ function receiptState(payment: TPayment): TReceiptState {
       : "hidden"
     : status === "reading" || status === "queued"
       ? "awaitingOwner"
-      : "default";
-  return { receiptSection, receiptCard };
+      : isExempt
+        ? "hidden"
+        : "default";
+  return { receiptSection, receiptCard, isExempt };
 }
 
 export function paymentView(payment: TPayment): TPaymentView {
@@ -49,6 +57,18 @@ export function paymentView(payment: TPayment): TPaymentView {
   if (payment.isPaid) {
     return {
       kind: "paid",
+      amountDue: 0,
+      creditLeft: 0,
+      rows: [],
+      brCode: null,
+      ...receipt,
+    };
+  }
+
+  // o valor devido vem zero: sem isto pareceria coberto por Crédito
+  if (receipt.isExempt) {
+    return {
+      kind: "exempt",
       amountDue: 0,
       creditLeft: 0,
       rows: [],

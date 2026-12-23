@@ -11,6 +11,10 @@ import {
   payKeyLine,
   payRecipient,
   PAY_COPIED,
+  PAY_EXEMPT_PAID_TEXT,
+  PAY_EXEMPT_RECEIPT_TEXT,
+  PAY_EXEMPT_TEXT,
+  PAY_PAID_TEXT,
 } from "../../utils/racha-messages";
 
 export function usePayScreen() {
@@ -35,6 +39,8 @@ export function usePayScreen() {
   const payment = paymentQuery.data;
   const view = payment ? paymentView(payment) : null;
   const event = events?.find((item) => item.id === eventId);
+  // sem pagamento nem comprovante, o banco responde com o código em vez dos dados
+  const isExemptError = paymentQuery.error?.message === "payment_exempt";
   const brCode = view?.brCode ?? null;
 
   const copy = async () => {
@@ -45,14 +51,20 @@ export function usePayScreen() {
 
   return {
     isLoading: paymentQuery.isPending,
-    isError: paymentQuery.isError,
+    isError: paymentQuery.isError && !isExemptError,
     retry: () => void paymentQuery.refetch(),
     isRetrying: paymentQuery.isRefetching,
     context:
       racha && event
         ? `${racha.name} · ${event.startsOn.slice(8, 10)}/${event.startsOn.slice(5, 7)}`
         : (racha?.name ?? ""),
-    kind: view?.kind ?? null,
+    kind: isExemptError ? ("exempt" as const) : (view?.kind ?? null),
+    isExempt: isExemptError || (view?.isExempt ?? false),
+    exemptText:
+      view?.receiptCard === "awaitingOwner"
+        ? PAY_EXEMPT_RECEIPT_TEXT
+        : PAY_EXEMPT_TEXT,
+    paidText: view?.isExempt ? PAY_EXEMPT_PAID_TEXT : PAY_PAID_TEXT,
     isWaitlisted: payment?.isWaitlisted ?? false,
     amountText: view ? `R$ ${view.amountDue}` : "",
     creditLeft: view?.creditLeft ?? 0,

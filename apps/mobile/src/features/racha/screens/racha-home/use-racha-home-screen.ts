@@ -114,7 +114,11 @@ export function useRachaHomeScreen() {
     (person) => person.kind === "member" && person.profileId === userId
   );
   const selfPositionNotice =
-    asksDetail && shownEvent && me && isLayerPending(me)
+    asksDetail &&
+    shownEvent &&
+    !shownEvent.sortConfirmed &&
+    me &&
+    isLayerPending(me)
       ? {
           title: POSITION_DETAIL_SELF_TITLE,
           text: positionDetailSelfText(shownEvent.outfieldPerTeam),

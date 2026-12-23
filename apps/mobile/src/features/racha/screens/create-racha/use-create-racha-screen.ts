@@ -1,4 +1,8 @@
-import { DEFAULT_MIN_AGE, DEFAULT_RACHA_RULES } from "@meu-racha/domain";
+import {
+  asksPositionDetail,
+  DEFAULT_MIN_AGE,
+  DEFAULT_RACHA_RULES,
+} from "@meu-racha/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Platform } from "react-native";
@@ -12,6 +16,7 @@ import {
 import { useCreateRacha } from "../../hooks/use-create-racha";
 import { useCreateRachaForm } from "../../hooks/use-racha-form";
 import { TCreateRachaForm } from "../../racha-form-schema";
+import { emptyPosition, positionToSend } from "../../utils/position-schema";
 import {
   CREATE_RACHA_FAILED,
   isPlanOwnerLimit,
@@ -20,6 +25,7 @@ import {
   PLAN_OWNER_LIMIT,
   PLAN_OWNER_LIMIT_FREE,
   planOwnerOver,
+  POSITION_INCOMPLETE,
   yellowShorterThanMatch,
 } from "../../utils/racha-messages";
 
@@ -37,6 +43,7 @@ export function useCreateRachaScreen() {
         place: "",
         minAge: DEFAULT_MIN_AGE,
         rules: DEFAULT_RACHA_RULES,
+        ...emptyPosition(),
       },
       nameRequiredMessage: NAME_REQUIRED,
       isRulesInitiallyExpanded: false,
@@ -57,7 +64,17 @@ export function useCreateRachaScreen() {
   const onValid = async (values: TCreateRachaForm) => {
     let id: string;
     try {
-      ({ id } = await createRacha(values));
+      const { name, place, minAge, rules, ...position } = values;
+      ({ id } = await createRacha({
+        name,
+        place,
+        minAge,
+        rules,
+        position: positionToSend(
+          position,
+          asksPositionDetail(rules.outfieldPerTeam)
+        ),
+      }));
       if (session) {
         void queryClient.invalidateQueries({
           queryKey: planKey(session.userId),
@@ -81,11 +98,13 @@ export function useCreateRachaScreen() {
     // no teto com compra disponível, "Conhecer o Pro" toma o lugar do botão morto
     canLearnPro: isBlocked && canBuyPro,
     openPro: () => router.push("/settings/pro"),
-    failureMessage:
-      errorCode &&
-      !isPlanOwnerLimit(errorCode) &&
-      errorCode !== "name_not_allowed" &&
-      !isSubmitting
+    // a posição fica no fim do formulário, fora da tela para quem está no topo
+    failureMessage: Object.values(form.positionErrors).some(Boolean)
+      ? POSITION_INCOMPLETE
+      : errorCode &&
+          !isPlanOwnerLimit(errorCode) &&
+          errorCode !== "name_not_allowed" &&
+          !isSubmitting
         ? errorCode === "yellow_shorter_than_match"
           ? yellowShorterThanMatch(form.rules.matchDurationMin ?? 0)
           : CREATE_RACHA_FAILED

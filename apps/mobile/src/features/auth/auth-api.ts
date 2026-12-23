@@ -14,9 +14,6 @@ async function signUp(input: Omit<TSignUpInput, "photo">) {
       data: {
         display_name: input.displayName,
         birth_date: dateMaskToISO(input.birthDate) ?? input.birthDate,
-        plays_as: input.playsAs,
-        primary_position: input.primaryPosition,
-        secondary_position: input.secondaryPosition,
         // o gatilho do banco recusa a conta sem este aceite
         terms_accepted: true,
       },

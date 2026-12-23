@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { hasDetailChoice, positionDetailSlots } from "./position-detail-view";
-import { positionDetailJoinLabel, ZONE_NAME } from "./racha-labels";
+import {
+  hasDetailChoice,
+  joinPositionText,
+  missingDetailSlots,
+  positionDetailSlots,
+} from "./position-detail-view";
 
 describe("positionDetailSlots", () => {
   test("uma linha por zona, com seletor só em DEF e MEI", () => {
@@ -22,13 +26,6 @@ describe("positionDetailSlots", () => {
     expect(hasDetailChoice(slots)).toBe(true);
   });
 
-  test("Solicitação: zona em leitura e rótulo do seletor (U1)", () => {
-    expect(ZONE_NAME.MIDFIELDER).toBe("Meio-campo");
-    expect(positionDetailJoinLabel("MIDFIELDER")).toBe(
-      "No meio-campo, você joga de"
-    );
-  });
-
   test("Goleiro e ATA/TODAS não têm o que escolher", () => {
     expect(
       positionDetailSlots({
@@ -46,5 +43,40 @@ describe("positionDetailSlots", () => {
         })
       )
     ).toBe(false);
+  });
+});
+
+describe("Solicitação", () => {
+  const request = {
+    playsAs: "OUTFIELD" as const,
+    primaryPosition: "DEFENDER" as const,
+    secondaryPosition: "MIDFIELDER" as const,
+    primaryPositionDetail: "LEFT_BACK" as const,
+    secondaryPositionDetail: null,
+  };
+  const keeper = {
+    playsAs: "GOALKEEPER" as const,
+    primaryPosition: null,
+    secondaryPosition: null,
+    primaryPositionDetail: null,
+    secondaryPositionDetail: null,
+  };
+
+  test("mostra Onde joga, Posição e a subdivisão que veio (3)", () => {
+    expect(joinPositionText(request)).toBe(
+      "Linha · DEF / MEI · Lateral Esquerdo"
+    );
+    expect(joinPositionText({ ...request, primaryPositionDetail: null })).toBe(
+      "Linha · DEF / MEI"
+    );
+    expect(joinPositionText(keeper)).toBe("Gol");
+  });
+
+  test("quem aprova só completa o que falta em Racha de 8 a 10 (4)", () => {
+    expect(missingDetailSlots(request, 8).map((slot) => slot.slot)).toEqual([
+      "secondary",
+    ]);
+    expect(missingDetailSlots(request, 7)).toEqual([]);
+    expect(missingDetailSlots(keeper, 10)).toEqual([]);
   });
 });

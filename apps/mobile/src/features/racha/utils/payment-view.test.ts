@@ -108,4 +108,40 @@ describe("paymentView", () => {
     ).toBe("hidden");
     expect(paymentView(paid).receiptCard).toBe("hidden");
   });
+
+  describe("goleiro que não paga e já pagou ou enviou", () => {
+    const exempt: TPayment = {
+      ...base,
+      dailyPrice: 0,
+      amountDue: 0,
+      pixKey: null,
+      pixKeyType: null,
+      receiptBlockReason: "payment_exempt",
+    };
+
+    test("comprovante em conferência continua à vista, sem envio novo (30)", () => {
+      const view = paymentView({ ...exempt, receiptStatus: "queued" });
+      expect(view.kind).toBe("exempt");
+      expect(view.receiptCard).toBe("awaitingOwner");
+      expect(view.receiptSection).toBe("hidden");
+      expect(view.brCode).toBeNull();
+    });
+
+    test("diária paga continua paga (25)", () => {
+      const view = paymentView({
+        ...exempt,
+        isPaid: true,
+        receiptStatus: "approved",
+      });
+      expect(view.kind).toBe("paid");
+      expect(view.isExempt).toBe(true);
+      expect(view.receiptCard).toBe("paidViaReceipt");
+    });
+
+    test("comprovante recusado não vira cobrança nem Crédito", () => {
+      const view = paymentView({ ...exempt, receiptStatus: "rejected" });
+      expect(view.kind).toBe("exempt");
+      expect(view.receiptCard).toBe("hidden");
+    });
+  });
 });

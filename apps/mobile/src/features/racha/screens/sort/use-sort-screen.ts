@@ -562,6 +562,8 @@ export function useSortScreen() {
     );
     const leftRows: TSortPersonListRow[] = published.left.map((person) => {
       const target = targetOf(person);
+      const { profileId } = person;
+      const includes = person.needsInclusion && profileId !== null;
       return {
         key: `left:${sortPersonId(person)}`,
         name: person.displayName,
@@ -571,8 +573,21 @@ export function useSortScreen() {
         accessibilityLabel: `${person.displayName}, ${SORT_LEFT_DETAIL}. ${destination}`,
         isSelected: false,
         onPress: null,
-        actions:
-          viewer.canReturn && target
+        actions: includes
+          ? viewer.canInclude
+            ? [
+                {
+                  label: SORT_INCLUDE,
+                  accessibilityLabel: `${sortIncludeLabel(person.displayName)}, ${destination}`,
+                  isDisabled: isBusy,
+                  onPress: () =>
+                    void runOperation(`include:${profileId}`, () =>
+                      operations.includeEventSortMember(profileId)
+                    ),
+                },
+              ]
+            : []
+          : viewer.canReturn && target
             ? [
                 {
                   label: SORT_RETURN,

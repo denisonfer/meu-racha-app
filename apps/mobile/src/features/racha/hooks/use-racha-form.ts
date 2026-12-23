@@ -11,6 +11,15 @@ import {
   TCreateRachaForm,
   TRachaForm,
 } from "../racha-form-schema";
+import type { TPositionValues } from "../utils/position-schema";
+
+const POSITION_KEYS = [
+  "playsAs",
+  "primaryPosition",
+  "secondaryPosition",
+  "primaryPositionDetail",
+  "secondaryPositionDetail",
+] as const satisfies readonly (keyof TPositionValues)[];
 
 export function useRachaForm(options: {
   defaultValues: TRachaForm;
@@ -133,7 +142,20 @@ export function useCreateRachaForm(options: {
     clearErrors("rules");
   };
 
-  const values: TCreateRachaForm = { name, place, minAge, rules };
+  const [
+    playsAs,
+    primaryPosition,
+    secondaryPosition,
+    primaryPositionDetail,
+    secondaryPositionDetail,
+  ] = useWatch({ control, name: POSITION_KEYS });
+  const setPosition = (patch: Partial<TPositionValues>) => {
+    for (const key of POSITION_KEYS) {
+      const value = patch[key];
+      if (value !== undefined) setValue(key, value);
+    }
+    clearErrors(POSITION_KEYS);
+  };
 
   const submit = (onValid: (values: TCreateRachaForm) => Promise<void>) => {
     if (isSubmitting) return;
@@ -151,6 +173,17 @@ export function useCreateRachaForm(options: {
     minAge,
     setMinAge,
     minAgeError: errors.minAge?.message,
+    position: {
+      playsAs,
+      primaryPosition,
+      secondaryPosition,
+      primaryPositionDetail,
+      secondaryPositionDetail,
+    },
+    setPosition,
+    positionErrors: Object.fromEntries(
+      POSITION_KEYS.map((key) => [key, errors[key]?.message])
+    ),
     rules,
     summary: formatRulesSummary(rules),
     setRule,
@@ -166,5 +199,5 @@ export function useCreateRachaForm(options: {
     nameRef.current?.focus();
   };
 
-  return { form, values, isSubmitting, isSubmitSuccessful, submit, rejectName };
+  return { form, isSubmitting, isSubmitSuccessful, submit, rejectName };
 }

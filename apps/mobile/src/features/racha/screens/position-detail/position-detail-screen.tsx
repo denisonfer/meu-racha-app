@@ -5,7 +5,6 @@ import { PositionDetailSlots } from "../../components/position-detail-slots";
 import {
   POSITION_DETAIL_MEMBER_HINT,
   POSITION_DETAIL_SECTION,
-  POSITION_DETAIL_SHEET_TEXT,
   POSITION_DETAIL_SHEET_TITLE,
   SORT_LOAD_FAILED_TEXT,
   SORT_RETRY,
@@ -33,9 +32,7 @@ export const PositionDetailScreen = () => {
   if (isMissing) return null;
 
   const owner = isSelf ? rachaName : memberName;
-  const text = isSelf
-    ? POSITION_DETAIL_SHEET_TEXT
-    : POSITION_DETAIL_MEMBER_HINT;
+  const text = POSITION_DETAIL_MEMBER_HINT;
 
   return (
     <BottomSheet
