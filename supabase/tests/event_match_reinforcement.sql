@@ -65,7 +65,8 @@ create function pg_temp.scene(
 ) returns jsonb
 language plpgsql as $$
 declare
-  v_sfx text := translate(substr(md5(p_tag || clock_timestamp()::text), 1, 4), '0123456789', 'abcdefghij');
+  -- só consoantes, sem k, p, t e v: o sufixo não forma palavra do filtro de nome
+  v_sfx text := translate(substr(md5(p_tag || clock_timestamp()::text), 1, 4), '0123456789abcdef', 'bcdfghjlmnqrswxz');
   v_owner uuid;
   v_admin uuid;
   v_racha uuid;

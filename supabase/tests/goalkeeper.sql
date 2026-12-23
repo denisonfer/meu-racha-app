@@ -409,6 +409,10 @@ end $$;
 -- ============================================================
 -- T3: caixa isento (critério 6) e opção ligada (critério 7)
 -- ============================================================
+-- receipt_block_reason recusa antes da isenção se não houver o segredo; no CI o Vault é vazio.
+delete from vault.secrets where name = 'receipt_read_url';
+select vault.create_secret('http://receipt.test/read-receipt', 'receipt_read_url');
+
 do $$
 declare
   v_owner uuid := pg_temp.mk_user('Dono Gol4');
