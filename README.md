@@ -143,22 +143,19 @@ O `supabase link` fica gravado no repositório. Relinke antes de cada `db push`,
 
 ### Trava antes de gerar AAB de loja
 
-Gere o AAB de loja somente com `bun run android:release`. Antes, use
-`bun run android:release:check` para conferir sem iniciar o Gradle. Os comandos
-consultam Produção (`meu-racha`) e Homolog (`meu-racha-homolog`); o build só
-começa se ambos estiverem ativos e o histórico remoto de migrations corresponder
-por completo ao local. A trava não aplica migrations. Se bloquear, investigue a
-divergência, obtenha a autorização necessária, aplique as migrations nos dois
-ambientes pela rotina acima e rode a conferência de novo. Não gere o AAB de loja
-direto com `:app:bundleRelease`.
+Gere a versão Android de loja somente com `bun run android:release`. O comando:
 
-Depois do build, instale no aparelho a versão derivada desse AAB (pelo teste
-interno da Play ou com `bundletool`), entre no Homolog pelo DevHub e abra um
-Racha existente. Confirme também os fluxos das mudanças incluídas antes de
-entregar o artefato para upload. Registre versionCode, hash do AAB e os
-históricos de migration conferidos. A autorização para um build não autoriza
-publicação de migrations. AAB não é instalável diretamente; veja a
-[documentação do Expo](https://docs.expo.dev/build-reference/apk/).
+1. exige a pasta sem mudanças e igual à `main` do GitHub, ou seja, código que passou no PR;
+2. exige Produção (`meu-racha`) e Homolog (`meu-racha-homolog`) ativos, com o histórico de migrations igual ao do código;
+3. gera o AAB no EAS, já assinado, e envia ao **teste interno** da Play. O `versionCode` sobe sozinho no EAS; o do `app.json` só vale para build local.
+
+`bun run android:release:check` confere só os bancos, em qualquer branch, sem gerar nada. A trava não aplica migrations. Se bloquear, investigue a divergência, obtenha a autorização necessária, aplique as migrations nos dois ambientes pela rotina acima e confira de novo.
+
+A upload key e a conta de serviço da Play ficam nas credenciais do EAS. **Nunca deixe o EAS gerar uma upload key nova:** a Play recusaria o app. As `EXPO_PUBLIC_*` de Produção ficam no ambiente `production` do EAS; o `.env.production.local` só vale para build local.
+
+Depois do build, instale pelo teste interno, entre no Homolog pelo DevHub e abra um Racha existente. Confirme também os fluxos das mudanças incluídas antes de promover a versão no painel da Play.
+
+Sem builds no mês (o plano grátis dá 15), gere no Mac: rode a pré-checagem, ajuste o `versionCode` do `app.json` para um número maior que o último enviado e use `bunx expo prebuild -p android --no-install` e `:app:bundleRelease`.
 
 ### Assinatura Pro (RevenueCat)
 
@@ -200,7 +197,7 @@ Tudo fora do código e na ordem abaixo. Quem faz é o dono do produto; as chaves
 4. Configure a RTDN: o tópico do Pub/Sub da Play apontando para o webhook da RevenueCat, conforme as perguntas abertas da spec "Lembretes Pro".
 5. Publique `send-push` e `revenuecat-sync`, e só depois rode o `db push`, como na rotina de publicação (`--project-ref ddsxzfshtitbwpcvtgbp`).
 6. Antes de publicar a versão: confira que a tabela `subscription` da produção está vazia (nenhum Pro de teste da spec 1), conclua o roteiro manual da spec 1 e confirme os Termos e a Privacidade com o Pro no ar.
-7. Grave `EXPO_PUBLIC_REVENUECAT_KEY` (a chave pública Android do projeto de produção) em `apps/mobile/.env.production.local`, que está no `.gitignore`, faça o build local de produção e publique na Play. O build de produção é local: o `eas.json` só tem o perfil `development`.
+7. Grave `EXPO_PUBLIC_REVENUECAT_KEY` (a chave pública Android do projeto de produção) no ambiente `production` do EAS (`bunx eas-cli env:set production`), gere a versão com `bun run android:release` e promova na Play.
 8. Depois de cada deploy, rode `supabase/snippets/presence_reminder_check.sql`: ele mostra as últimas execuções de `send-presence-reminders` e os Lembretes das últimas 48h por Evento. Para parar os envios sem versão nova do app, use `cron.unschedule('send-presence-reminders')`.
 
 **Conferir e consertar um Plano.** `supabase/snippets/plan_check.sql` tem as consultas: Pro vencido que ainda diz que renova, linhas com problema de cobrança e total de Pro ativos, para comparar com o painel da RevenueCat. Para ressincronizar um Perfil errado, chame a entrada do job com o `profile_id` (sem o filtro das 24 horas):

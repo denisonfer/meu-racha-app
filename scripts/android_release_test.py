@@ -1,4 +1,4 @@
-"""Trava de release com Supabase e Gradle simulados; nenhum processo externo roda."""
+"""Trava de release com Supabase, git e EAS simulados; nenhum processo externo roda."""
 
 import contextlib
 import io
@@ -27,16 +27,29 @@ def cli_response(body, code=0):
 
 
 class ReleaseGateTests(unittest.TestCase):
-    def run_gate(self, *args, projects=None, production=None, staging=None):
+    def run_gate(
+        self, *args, projects=None, production=None, staging=None, git=None
+    ):
         responses = {
             "projects": projects or cli_response(PROJECTS),
             "fake-prod": production or cli_response(ALIGNED),
             "fake-test": staging or cli_response(ALIGNED),
         }
+        git_output = {
+            "fetch --quiet origin main": "",
+            "status --porcelain": "",
+            "rev-parse HEAD": "abc",
+            "rev-parse origin/main": "abc",
+            **(git or {}),
+        }
 
         # Todo comando é observado e nunca executado; a trava só pode listar.
         def fake_run(argv, **kwargs):
-            if argv[0] == "./gradlew":
+            if argv[0] == "git":
+                output = git_output[" ".join(argv[1:])]
+                return subprocess.CompletedProcess(argv, output is None, output)
+            if argv[:2] == ["bunx", "eas-cli"]:
+                self.assertIn("--non-interactive", argv)
                 return subprocess.CompletedProcess(argv, 98)
             self.assertEqual(argv[:2], ["bunx", "supabase"])
             if argv[2:4] == ["projects", "list"]:
@@ -56,12 +69,12 @@ class ReleaseGateTests(unittest.TestCase):
                 code = error.code
             except Exception as error:
                 code = type(error).__name__
-        gradle = [c for c in run.call_args_list if c.args[0][0] == "./gradlew"]
-        return code, len(gradle), stderr.getvalue()
+        builds = [c for c in run.call_args_list if c.args[0][1] == "eas-cli"]
+        return code, len(builds), stderr.getvalue()
 
     def assert_blocked(self, message, **responses):
-        code, gradle, errors = self.run_gate(**responses)
-        self.assertEqual((code, gradle), (1, 0))
+        code, builds, errors = self.run_gate(**responses)
+        self.assertEqual((code, builds), (1, 0))
         self.assertIn("Bloqueado: ", errors)
         self.assertIn(message, errors)
 
@@ -143,9 +156,16 @@ class ReleaseGateTests(unittest.TestCase):
             self.assert_blocked("divergente", staging=cli_response({"migrations": []}))
 
     def test_aligned_check_only(self):
-        self.assertEqual(self.run_gate("--check-only"), (0, 0, ""))
+        # A pré-checagem serve em qualquer branch: não olha o git.
+        dirty = {"status --porcelain": " M x", "rev-parse HEAD": "def"}
+        self.assertEqual(self.run_gate("--check-only", git=dirty), (0, 0, ""))
 
-    def test_aligned_runs_gradle(self):
+    def test_code_outside_main(self):
+        self.assert_blocked("sem commit", git={"status --porcelain": "?? x"})
+        self.assert_blocked("main do GitHub", git={"rev-parse HEAD": "def"})
+        self.assert_blocked("git fetch", git={"fetch --quiet origin main": None})
+
+    def test_aligned_runs_eas(self):
         self.assertEqual(self.run_gate()[:2], (98, 1))
 
 
