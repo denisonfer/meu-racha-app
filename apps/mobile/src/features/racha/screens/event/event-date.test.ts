@@ -5,6 +5,7 @@ import {
   localPickerDate,
   pickerDateToMask,
 } from "./event-date";
+import { buildEventSchema } from "./event-schema";
 
 const december19 = "2026-12-19";
 
@@ -32,6 +33,31 @@ test("iOS: a data local do SwiftUI mantém o dia ao gravar ou reabrir a edição
 });
 
 test("Novo Evento usa o dia civil de Brasília no limite da meia-noite", () => {
-  expect(initialEventDate("2026-12-19T23:59:59")).toBe("19/12/2026");
-  expect(initialEventDate("2026-12-20T00:00:00")).toBe("20/12/2026");
+  expect(initialEventDate(23, 59, "2026-12-19T00:00:00")).toBe("19/12/2026");
+  expect(initialEventDate(23, 59, "2026-12-20T00:00:00")).toBe("20/12/2026");
+});
+
+test("Novo Evento abre em hoje enquanto o horário padrão não passou", () => {
+  expect(initialEventDate(20, 30, "2026-12-19T20:29:59")).toBe("19/12/2026");
+});
+
+test.each([
+  ["no minuto exato", "2026-12-19T20:30:00", "20/12/2026"],
+  ["depois do horário", "2026-12-19T21:00:00", "20/12/2026"],
+  ["na virada de mês", "2026-11-30T21:00:00", "01/12/2026"],
+  ["na virada de ano", "2026-12-31T21:00:00", "01/01/2027"],
+])("Novo Evento abre em amanhã %s", (_, now, expected) => {
+  const startsOn = initialEventDate(20, 30, now);
+  expect(startsOn).toBe(expected);
+  const parsed = buildEventSchema(5, now).safeParse({
+    startsOn,
+    kickoffHour: 20,
+    kickoffMinute: 30,
+    place: "Arena",
+    isPaid: false,
+    price: null,
+    spotLimit: null,
+    payerTarget: null,
+  });
+  expect(parsed.success).toBe(true);
 });
