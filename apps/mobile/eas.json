@@ -1,5 +1,21 @@
 {
+  "cli": {
+    "version": ">=28.5.0",
+    "appVersionSource": "remote"
+  },
   "build": {
-    "development": {}
+    "development": {},
+    "production": {
+      "environment": "production",
+      "autoIncrement": true,
+      "bun": "1.4.2"
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal"
+      }
+    }
   }
 }

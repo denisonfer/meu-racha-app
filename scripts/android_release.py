@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Verifica os schemas remotos antes de gerar o AAB da loja."""
+"""Verifica código e schemas remotos antes de gerar o AAB da loja no EAS."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import subprocess
@@ -13,7 +12,6 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ANDROID_DIR = ROOT / "apps/mobile/android"
 EXPECTED_PROJECTS = {"meu-racha", "meu-racha-homolog"}
 
 ENV = os.environ.copy()
@@ -153,9 +151,33 @@ def check_migrations(name: str, project_ref: str) -> None:
     print(f"OK: histórico de migrations alinhado em {name}.")
 
 
+def git(*args: str) -> str:
+    result = subprocess.run(
+        ["git", *args], cwd=ROOT, capture_output=True, check=False, text=True
+    )
+    if result.returncode != 0:
+        raise ReleaseGateError(
+            f"git {args[0]} falhou; confira a conexão. O AAB não foi gerado."
+        )
+    return result.stdout.strip()
+
+
+def check_code() -> None:
+    # O EAS envia a pasta local; só o que passou no PR pode virar versão de loja.
+    git("fetch", "--quiet", "origin", "main")
+    if git("status", "--porcelain"):
+        raise ReleaseGateError("Há mudanças sem commit. O AAB não foi gerado.")
+    if git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
+        raise ReleaseGateError(
+            "O código local não é o da main do GitHub. O AAB não foi gerado."
+        )
+
+
 def main() -> int:
     check_only = "--check-only" in sys.argv[1:]
     try:
+        if not check_only:
+            check_code()
         projects = project_map()
     except ReleaseGateError as error:
         print(f"Bloqueado: {error}", file=sys.stderr)
@@ -176,28 +198,23 @@ def main() -> int:
         print("Pré-checagem concluída; nenhum build foi iniciado.")
         return 0
 
-    print("Schemas alinhados; iniciando bundleRelease.")
-    result = subprocess.run(
-        ["./gradlew", "--console=plain", ":app:bundleRelease"],
-        cwd=ANDROID_DIR,
+    print("Schemas alinhados; enviando o build ao EAS.")
+    # Sem interação o EAS falha se faltar a upload key, em vez de criar outra.
+    return subprocess.run(
+        [
+            "bunx",
+            "eas-cli",
+            "build",
+            "--platform",
+            "android",
+            "--profile",
+            "production",
+            "--auto-submit",
+            "--non-interactive",
+        ],
+        cwd=ROOT / "apps/mobile",
         check=False,
-    )
-    if result.returncode != 0:
-        return result.returncode
-
-    artifact = ANDROID_DIR / "app/build/outputs/bundle/release/app-release.aab"
-    if not artifact.is_file():
-        print("Gradle terminou sem gerar o AAB esperado.", file=sys.stderr)
-        return 1
-
-    digest = hashlib.sha256()
-    with artifact.open("rb") as bundle:
-        for chunk in iter(lambda: bundle.read(1024 * 1024), b""):
-            digest.update(chunk)
-
-    print(f"AAB gerado: {artifact.relative_to(ROOT)}")
-    print(f"SHA-256: {digest.hexdigest()}")
-    return 0
+    ).returncode
 
 
 if __name__ == "__main__":
