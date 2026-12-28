@@ -83,7 +83,7 @@ const messageFor = (
 ) => issues.find((issue) => issue.path[0] === key)?.message;
 
 const formFromRacha = (racha: TRacha): TEventForm => ({
-  startsOn: initialEventDate(),
+  startsOn: initialEventDate(racha.kickoffHour, racha.kickoffMinute),
   kickoffHour: racha.kickoffHour,
   kickoffMinute: racha.kickoffMinute,
   place: racha.place,

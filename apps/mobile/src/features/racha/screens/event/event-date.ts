@@ -1,3 +1,4 @@
+import { isEventStartNotFuture } from "@meu-racha/domain";
 import { brasiliaNow } from "../../utils/brasilia-now";
 import { isoDateToMask } from "./event-schema";
 
@@ -16,6 +17,22 @@ export function pickerDateToMask(date: Date): string {
   return `${day}/${month}/${year}`;
 }
 
-export function initialEventDate(nowCivil = brasiliaNow()): string {
-  return isoDateToMask(nowCivil.slice(0, 10));
+// Horário padrão que já passou hoje abre em amanhã, pela mesma regra do schema.
+export function initialEventDate(
+  hour: number | null,
+  minute: number | null,
+  nowCivil = brasiliaNow()
+): string {
+  const today = nowCivil.slice(0, 10);
+  if (
+    hour === null ||
+    minute === null ||
+    !isEventStartNotFuture(today, hour, minute, nowCivil)
+  ) {
+    return isoDateToMask(today);
+  }
+  // meia-noite UTC: somar o dia não depende do fuso do aparelho
+  const next = new Date(`${today}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return isoDateToMask(next.toISOString().slice(0, 10));
 }
