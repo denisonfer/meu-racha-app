@@ -19,8 +19,6 @@ type TAttendanceRowProps = {
   /** Chip visual Mensalista/Avulso — semântica distinta de RoleChip. */
   chip: "monthly" | "guest" | null;
   positionText: string;
-  pendingPositionLabel: string | null;
-  arrivalTime: string | null;
   paymentNote: string | null;
   queuePosition: number | null;
   stars: number | null;
@@ -56,8 +54,6 @@ const AttendanceRowView = ({
   overall,
   chip,
   positionText,
-  pendingPositionLabel,
-  arrivalTime,
   paymentNote,
   queuePosition,
   stars,
@@ -151,16 +147,6 @@ const AttendanceRowView = ({
       >
         {positionText}
       </Text>
-      {pendingPositionLabel ? (
-        <Text preset="small" color="warning" style={styles.position}>
-          {pendingPositionLabel}
-        </Text>
-      ) : null}
-      {arrivalTime ? (
-        <Text preset="small" color="muted" style={styles.note}>
-          {arrivalTime}
-        </Text>
-      ) : null}
       {paymentNote ? (
         <Text
           preset="small"

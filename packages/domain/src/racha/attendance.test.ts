@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { sortConfirmedByArrival } from "./attendance";
 
-test("mistura linha e goleiro pela chegada, com legados antes e ausentes por nome", () => {
+test("mistura linha e goleiro pela chegada, com veio sem hora depois e ausentes por nome", () => {
   const people = [
     {
       id: "1",
@@ -41,9 +41,9 @@ test("mistura linha e goleiro pela chegada, com legados antes e ausentes por nom
   ];
 
   expect(sortConfirmedByArrival(people).map((person) => person.id)).toEqual([
-    "3",
     "5",
     "2",
+    "3",
     "4",
     "1",
   ]);
@@ -63,5 +63,19 @@ test("distingue microssegundos no mesmo milissegundo e desempata a mesma hora po
     "b",
     "c",
     "a",
+  ]);
+});
+
+test("veio sem hora empata por ID, antes de quem não chegou", () => {
+  const people = [
+    { id: "c", didAttend: false, arrivedAt: null },
+    { id: "b", didAttend: true, arrivedAt: null },
+    { id: "a", didAttend: true, arrivedAt: null },
+  ].map((person) => ({ ...person, name: person.id }));
+
+  expect(sortConfirmedByArrival(people).map((person) => person.id)).toEqual([
+    "a",
+    "b",
+    "c",
   ]);
 });

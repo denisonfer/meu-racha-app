@@ -15,11 +15,6 @@ function brasiliaParts(date: Date) {
   );
 }
 
-export function brasiliaTime(date: Date): string {
-  const { hour, minute } = brasiliaParts(date);
-  return `${hour}:${minute}`;
-}
-
 export function brasiliaNow(): string {
   const parts = brasiliaParts(new Date());
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;

@@ -31,7 +31,7 @@ import {
 import { attendanceCta } from "../../utils/attendance-cta";
 import { groupAttendance } from "../../utils/attendance-groups";
 import { buildAttendanceListItems } from "../../utils/attendance-list-items";
-import { brasiliaNow, brasiliaTime } from "../../utils/brasilia-now";
+import { brasiliaNow } from "../../utils/brasilia-now";
 import { eventKicker } from "../../utils/racha-labels";
 import { busyKeyOf, isRowBusy } from "../../utils/attendance-busy";
 import { isPaidLocked } from "../../utils/attendance-paid-lock";
@@ -66,7 +66,6 @@ import {
   receiptQueueText,
   receiptReviewA11y,
   POSITION_DETAIL_COMPLETE,
-  POSITION_DETAIL_PENDING_GROUP,
   POSITION_DETAIL_PRESENCE_TEXT,
   POSITION_DETAIL_SELF_TITLE,
   positionDetailPendingTitle,
@@ -391,18 +390,6 @@ export function useAttendanceScreen() {
           : undefined,
     };
 
-    const arrivalTime =
-      person.didAttend && person.arrivedAt !== null
-        ? brasiliaTime(new Date(person.arrivedAt.replace(/\.\d+/, "")))
-        : null;
-    const pendingPositionLabel =
-      section === "confirmed" && asksPending && isLayerPending(person)
-        ? POSITION_DETAIL_PENDING_GROUP
-        : null;
-    const identityLabel = arrivalTime
-      ? `${person.name}, chegou às ${arrivalTime}`
-      : person.name;
-
     const view = {
       name: person.name,
       initials: person.initials,
@@ -415,8 +402,6 @@ export function useAttendanceScreen() {
             ? ("monthly" as const)
             : null,
       positionText: formatPosition(person),
-      pendingPositionLabel,
-      arrivalTime,
       paymentNote: withAwaitingOwner(
         person.paymentNote ??
           (isExemptPaid ? ATTENDANCE_EXEMPT_PAID : null) ??
@@ -446,9 +431,7 @@ export function useAttendanceScreen() {
       isAttendedDisabled: false,
       isPaidDisabled: false,
       isChecksBusy: isRowBusy(busyKeys, person),
-      accessibilityLabel: pendingPositionLabel
-        ? `${identityLabel}, ${pendingPositionLabel}`
-        : identityLabel,
+      accessibilityLabel: person.name,
       actions:
         actions.length > 0
           ? actions.map(({ label, accessibilityLabel }) => ({
@@ -468,6 +451,7 @@ export function useAttendanceScreen() {
   ) => {
     const forGroup = list.map((person) => ({
       ...person,
+      id: person.profileId ?? person.guestId ?? "",
       displayName: person.name,
     }));
     const groups = groupAttendance(forGroup, { isLayered, sortConfirmed });
@@ -475,7 +459,11 @@ export function useAttendanceScreen() {
       key: group.key,
       label: group.label,
       isPending: asksPending && group.key === "PENDING",
-      rows: group.members.map((person) => toRow(person, section)),
+      // o agrupamento ordena por nome; nos Confirmados vale a chegada
+      rows: (section === "confirmed"
+        ? sortConfirmedByArrival(group.members)
+        : group.members
+      ).map((person) => toRow(person, section)),
     }));
   };
 
@@ -586,12 +574,9 @@ export function useAttendanceScreen() {
 
   const list = buildAttendanceListItems({
     isAdmin,
-    confirmedRows: sortConfirmedByArrival(
-      confirmed.map((person) => ({
-        ...person,
-        id: person.profileId ?? person.guestId ?? "",
-      }))
-    ).map((person) => toRow(person, "confirmed")),
+    confirmedGroups: groupPeople(confirmed, "confirmed"),
+    // em Evento 8+ o grupo "Posição pendente" precisa aparecer mesmo sozinho
+    showConfirmedGroupTitles: isLayered || confirmed.length > 1,
     waitlistedRows: waitlisted.map((person) => toRow(person, "waitlisted")),
     waitlistedTitle: `${sortConfirmed ? SORT_WAITING_TITLE : "Lista de espera"} · ${waitlisted.length}`,
     leftGroups: groupPeople(left, "left"),

@@ -21,7 +21,18 @@ const { rachaKey } = await import("../../hooks/use-racha");
 const { openEventsKey } = await import("../../hooks/use-open-events");
 const { eventAttendanceKey } = await import("../../hooks/use-event-attendance");
 
-function renderAttendance(outfieldPerTeam: number) {
+type TFixture = {
+  id: string;
+  name: string;
+  layer?: "CENTER_BACK" | null;
+  /** null é o veio ainda sem a hora do banco. */
+  arrivedAt?: string | null;
+  isGoalkeeper?: boolean;
+};
+
+const at = (time: string) => `2026-12-18T${time}:00+00:00`;
+
+function renderAttendance(outfieldPerTeam: number, fixtures: TFixture[]) {
   const client = new QueryClient();
   client.setQueryData(rachaKey("r"), { role: "OWNER" });
   client.setQueryData(openEventsKey("r"), [
@@ -33,33 +44,21 @@ function renderAttendance(outfieldPerTeam: number) {
       outfieldPerTeam,
     },
   ]);
-  const defender = {
-    kind: "member",
-    role: "PLAYER",
-    status: "confirmed",
-    playsAs: "OUTFIELD",
-    primaryPosition: "DEFENDER",
-    secondaryPosition: null,
-    didAttend: true,
-  };
   client.setQueryData(eventAttendanceKey("r", "e"), {
     eventStatus: "upcoming",
-    people: [
-      {
-        ...defender,
-        profileId: "a",
-        name: "Ana",
-        primaryLayer: null,
-        arrivedAt: "2026-12-18T22:05:00+00:00",
-      },
-      {
-        ...defender,
-        profileId: "b",
-        name: "Bia",
-        primaryLayer: "CENTER_BACK",
-        arrivedAt: "2026-12-18T22:04:00+00:00",
-      },
-    ],
+    people: fixtures.map((fixture) => ({
+      kind: "member",
+      role: "PLAYER",
+      status: "confirmed",
+      profileId: fixture.id,
+      name: fixture.name,
+      playsAs: fixture.isGoalkeeper ? "GOALKEEPER" : "OUTFIELD",
+      primaryPosition: fixture.isGoalkeeper ? null : "DEFENDER",
+      secondaryPosition: null,
+      primaryLayer: fixture.layer === undefined ? "CENTER_BACK" : fixture.layer,
+      didAttend: fixture.arrivedAt !== undefined,
+      arrivedAt: fixture.arrivedAt ?? null,
+    })),
   });
   let screen!: ReturnType<typeof useAttendanceScreen>;
   function Probe() {
@@ -69,44 +68,105 @@ function renderAttendance(outfieldPerTeam: number) {
   renderToString(
     createElement(QueryClientProvider, { client }, createElement(Probe))
   );
-  const rows = screen.listItems.flatMap((item) =>
-    item.type === "row" ? [item.row.view] : []
+  const lines = screen.listItems.flatMap((item) =>
+    item.type === "groupTitle"
+      ? [item.text]
+      : item.type === "row"
+        ? [item.row.view.accessibilityLabel]
+        : []
   );
-  return { screen, rows };
+  return { screen, lines };
 }
 
-test("8 na linha: uma lista por chegada identifica só a defensora sem subdivisão", () => {
-  const { screen, rows } = renderAttendance(8);
-  expect(screen.listItems.map((item) => item.type)).toEqual([
-    "colHead",
-    "row",
-    "row",
-  ]);
-  expect(screen.pendingNotice?.title).toBe("1 jogador sem subdivisão.");
-  expect(
-    rows.map((row) => [
-      row.name,
-      row.positionText,
-      row.arrivalTime,
-      row.pendingPositionLabel,
-    ])
-  ).toEqual([
-    ["Bia", "DEF", "19:04", null],
-    ["Ana", "DEF", "19:05", "Posição pendente"],
-  ]);
-  expect(rows.map((row) => row.accessibilityLabel)).toEqual([
-    "Bia, chegou às 19:04",
-    "Ana, chegou às 19:05, Posição pendente",
+const squad: TFixture[] = [
+  { id: "a", name: "Ana" },
+  { id: "b", name: "Bia", arrivedAt: at("22:05") },
+  { id: "c", name: "Caio", arrivedAt: at("22:04") },
+  { id: "g", name: "Gil", isGoalkeeper: true },
+  { id: "z", name: "Zeca", isGoalkeeper: true, arrivedAt: at("22:00") },
+];
+
+test("cada grupo lista quem chegou na ordem e depois os demais por nome", () => {
+  const { lines } = renderAttendance(7, squad);
+  expect(lines).toEqual([
+    "Goleiros · 2",
+    "Zeca",
+    "Gil",
+    "Defensores · 3",
+    "Caio",
+    "Bia",
+    "Ana",
   ]);
 });
 
-test("7 na linha: a mesma lista dispensa a subdivisão e o aviso", () => {
-  const { screen, rows } = renderAttendance(7);
-  expect(screen.pendingNotice).toBeNull();
-  expect(
-    rows.map((row) => [row.accessibilityLabel, row.pendingPositionLabel])
-  ).toEqual([
-    ["Bia, chegou às 19:04", null],
-    ["Ana, chegou às 19:05", null],
+test("marcar e desmarcar veio reposiciona só dentro do grupo", () => {
+  const marked = renderAttendance(
+    7,
+    squad.map((p) => (p.id === "a" ? { ...p, arrivedAt: at("21:00") } : p))
+  ).lines;
+  expect(marked).toEqual([
+    "Goleiros · 2",
+    "Zeca",
+    "Gil",
+    "Defensores · 3",
+    "Ana",
+    "Caio",
+    "Bia",
   ]);
+  const unmarked = renderAttendance(
+    7,
+    squad.map((p) => (p.id === "c" ? { ...p, arrivedAt: undefined } : p))
+  ).lines;
+  expect(unmarked).toEqual([
+    "Goleiros · 2",
+    "Zeca",
+    "Gil",
+    "Defensores · 3",
+    "Bia",
+    "Ana",
+    "Caio",
+  ]);
+});
+
+test("veio sem hora fica depois de quem chegou, e a hora do banco não a move", () => {
+  const withAnaAt = (arrivedAt: string | null) =>
+    renderAttendance(
+      7,
+      squad.map((p) => (p.id === "a" ? { ...p, arrivedAt } : p))
+    ).lines;
+  const expected = [
+    "Goleiros · 2",
+    "Zeca",
+    "Gil",
+    "Defensores · 3",
+    "Caio",
+    "Bia",
+    "Ana",
+  ];
+  const withAbsent = (arrivedAt: string | null) =>
+    renderAttendance(7, [
+      { id: "a", name: "Ana" },
+      { id: "c", name: "Caio", arrivedAt: at("22:04") },
+      { id: "d", name: "Duda", arrivedAt },
+    ]).lines;
+
+  expect(withAnaAt(null)).toEqual(expected);
+  expect(withAnaAt(at("22:10"))).toEqual(expected);
+  expect(withAbsent(null)).toEqual(["Defensores · 3", "Caio", "Duda", "Ana"]);
+  expect(withAbsent(at("22:10"))).toEqual(withAbsent(null));
+});
+
+test("8 na linha: Posição pendente é grupo, inclusive sozinho", () => {
+  const ana = { id: "a", name: "Ana", layer: null, arrivedAt: at("22:05") };
+  const { screen, lines } = renderAttendance(8, [ana]);
+  expect(lines).toEqual(["Posição pendente · 1", "Ana"]);
+  expect(screen.pendingNotice?.title).toBe("1 jogador sem subdivisão.");
+});
+
+test("7 na linha: uma pessoa só dispensa título e aviso", () => {
+  const { screen, lines } = renderAttendance(7, [
+    { id: "a", name: "Ana", layer: null },
+  ]);
+  expect(lines).toEqual(["Ana"]);
+  expect(screen.pendingNotice).toBeNull();
 });
