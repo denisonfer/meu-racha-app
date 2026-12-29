@@ -5,6 +5,8 @@ import {
   isSameRules,
   RACHA_NAME_PATTERN,
   spotLimitFloor,
+  tieReturnOrderApplies,
+  type TGameMode,
   type TRachaRules,
   type TTieRule,
 } from "./rules";
@@ -128,6 +130,25 @@ describe("isSameRules", () => {
       ).toBe(false);
     });
   }
+});
+
+describe("tieReturnOrderApplies", () => {
+  const ties: TTieRule[] = [
+    "BOTH_OUT",
+    "BOTH_STAY",
+    "PENALTIES",
+    "CHALLENGER_WINS",
+  ];
+  const modes: TGameMode[] = ["WINNER_STAYS", "MAX_WINS", "ROTATION"];
+  for (const gameMode of modes)
+    for (const tieRule of ties) {
+      const applies = gameMode === "ROTATION" || tieRule !== "PENALTIES";
+      test(`(19) ${gameMode} com ${tieRule}: ${applies ? "vale" : "não vale"}`, () => {
+        expect(
+          tieReturnOrderApplies({ ...DEFAULT_RACHA_RULES, gameMode, tieRule })
+        ).toBe(applies);
+      });
+    }
 });
 
 describe("RACHA_NAME_PATTERN", () => {

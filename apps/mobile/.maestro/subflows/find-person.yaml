@@ -11,3 +11,6 @@ name: Rola até a pessoa, esteja ela acima ou abaixo
 - scrollUntilVisible:
     element: "${PERSON}"
     centerElement: true
+    # mais rápido, a rolagem passa do centro e deixa a pessoa sob o cabeçalho, onde o toque se perde
+    speed: 10
+    timeout: 60000

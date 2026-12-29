@@ -111,6 +111,19 @@ describe("parseEventMatch", () => {
     });
   });
 
+  test("(8, 17) ordem à mão e Modo de Jogo; banco antigo sem os campos", () => {
+    expect(
+      parseEventMatch(
+        { ...MATCH_READY, queue_edited: true, game_mode: "MAX_WINS" },
+        photo
+      )
+    ).toMatchObject({ queueEdited: true, gameMode: "MAX_WINS" });
+    expect(parseEventMatch(MATCH_READY, photo)).toMatchObject({
+      queueEdited: false,
+      gameMode: null,
+    });
+  });
+
   test("doador com jogadores de linha", () => {
     const portrait = parseEventMatch(MATCH_OPEN_DONOR, photo);
     expect(portrait.reinforcementDonors).toEqual([

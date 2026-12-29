@@ -1,0 +1,125 @@
+appId: app.meuracha
+name: Mudar a ordem da fila, ver a nota, iniciar e descartar
+---
+# Times 1 a 4 (o 4 é o incompleto) e três goleiros em rodízio: Q1 no Time 1, Q2 no Time 2
+- runFlow:
+    file: subflows/login-swap-conf.yaml
+    env:
+      CONF_EMAIL: ${QUEUE_EMAIL}
+      CONF_PASSWORD: ${QUEUE_PASSWORD}
+      CONF_RACHA: ${QUEUE_RACHA}
+      CONF_LINK: ${QUEUE_LINK}
+- extendedWaitUntil:
+    visible: "Sorteio confirmado"
+    timeout: 20000
+- tapOn: "Ver partida"
+- extendedWaitUntil:
+    visible: "Iniciar"
+    timeout: 15000
+- assertNotVisible: "Ordem da fila mudada à mão."
+
+# põe à mão o terceiro goleiro no Time 2, que vai continuar no confronto, sem iniciar
+- tapOn: "Goleiro do Time 2: .*Trocar goleiro"
+- waitForAnimationToEnd
+- tapOn:
+    text: ".*${QUEUE_Q3}.*"
+    below: "Trocar goleiro"
+- extendedWaitUntil:
+    visible: "Iniciar"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 30-goleiro-escolhido
+
+- tapOn: "Mudar ordem"
+- extendedWaitUntil:
+    visible: "Time 4, posição 4 de 4, incompleto"
+    timeout: 15000
+- assertVisible: "Próximo confronto"
+- assertVisible: "Na fila"
+- waitForAnimationToEnd
+- assertVisible:
+    text: "Salvar ordem"
+    enabled: false
+- takeScreenshot: 31-mudar-ordem
+
+# o arrasto só pega no ícone, à direita da linha, que não tem texto próprio: por isso a posição
+# na tela (medida no iPhone 17). Passar da ponta para no primeiro ou no último lugar.
+- swipe:
+    start: "89%,48%"
+    end: "89%,12%"
+    duration: 800
+- assertVisible: "Time 4, posição 1 de 4, incompleto"
+- assertVisible: "Time 1, posição 2 de 4"
+- swipe:
+    start: "89%,29%"
+    end: "89%,70%"
+    duration: 800
+- assertVisible: "Time 4, posição 1 de 4, incompleto"
+- assertVisible: "Time 2, posição 2 de 4"
+- assertVisible: "Time 3, posição 3 de 4"
+- assertVisible: "Time 1, posição 4 de 4"
+- takeScreenshot: 32-ordem-nova
+- tapOn: "Salvar ordem"
+
+# (1, 17) próximo confronto 4 x 2, com a nota
+- extendedWaitUntil:
+    visible: "Ordem da fila mudada à mão."
+    timeout: 15000
+- assertVisible: "Goleiro do Time 4: .*Trocar goleiro"
+- assertVisible: "Goleiro do Time 2: .*Trocar goleiro"
+- assertVisible: "1 · Time 3, PRÓXIMO"
+- assertVisible: "2 · Time 1"
+- waitForAnimationToEnd
+- takeScreenshot: 33-nota
+
+- tapOn: "Iniciar"
+- extendedWaitUntil:
+    visible: "Encerrar"
+    timeout: 15000
+- assertNotVisible: "Ordem da fila mudada à mão."
+- assertNotVisible: "Mudar ordem"
+# (22) a escolha à mão foi apagada: Q3 segue esperando, e Q1 e Q2 é que foram para o gol
+# de vez em quando uma folha abre sem aparecer na árvore de acessibilidade: fecha pelo fundo
+# (sem folha, o toque cai no relógio, que não faz nada) e abre de novo
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          point: "50%,15%"
+      - waitForAnimationToEnd
+      # o texto muda se o Dono está num Time que espera
+      - tapOn: ".*Ver fila"
+      - extendedWaitUntil:
+          visible: "Fila do gol"
+          timeout: 8000
+- waitForAnimationToEnd
+- takeScreenshot: 34-fila-do-gol
+- assertVisible: "${QUEUE_Q3}"
+- assertNotVisible: "${QUEUE_Q1}"
+- assertNotVisible: "${QUEUE_Q2}"
+
+# (13) descartar devolve a ordem salva; a nota não volta (limite aceito na spec)
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          point: "50%,15%"
+      - waitForAnimationToEnd
+      - tapOn: "Descartar"
+      - extendedWaitUntil:
+          visible: "Descartar partida\\?"
+          timeout: 8000
+- waitForAnimationToEnd
+- tapOn:
+    text: "Descartar"
+    below: "Descartar partida\\?"
+- extendedWaitUntil:
+    visible: "Iniciar"
+    timeout: 15000
+- waitForAnimationToEnd
+- assertVisible: "Goleiro do Time 4: .*Trocar goleiro"
+- assertVisible: "Goleiro do Time 2: .*Trocar goleiro"
+- assertVisible: "1 · Time 3, PRÓXIMO"
+- assertVisible: "2 · Time 1"
+- assertNotVisible: "Ordem da fila mudada à mão."
+- takeScreenshot: 35-descartada

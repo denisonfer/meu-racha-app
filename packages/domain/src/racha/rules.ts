@@ -10,7 +10,7 @@ export type TRachaRules = {
   gameMode: TGameMode;
   maxConsecutiveWins: number; // só vale em MAX_WINS, mas fica guardado
   tieRule: TTieRule; // não vale em ROTATION, mas fica guardado
-  tieReturnOrder: TTieReturnOrder; // só vale em BOTH_OUT
+  tieReturnOrder: TTieReturnOrder; // só vale quando os dois Times saem: tieReturnOrderApplies
   considerPosition: boolean;
   sortByArrival: boolean;
   matchDurationMin: number | null; // null = sem relógio
@@ -65,6 +65,11 @@ const TIE_RULE_LABEL: Record<TTieRule, string> = {
   PENALTIES: "Pênaltis",
   CHALLENGER_WINS: "Desafiante leva",
 };
+
+/** Rotação sempre tira os dois; nos outros modos, só Pênaltis nunca tira. */
+export const tieReturnOrderApplies = (
+  rules: Pick<TRachaRules, "gameMode" | "tieRule">
+) => rules.gameMode === "ROTATION" || rules.tieRule !== "PENALTIES";
 
 export const isSameRules = (a: TRachaRules, b: TRachaRules) =>
   (Object.keys(a) as (keyof TRachaRules)[]).every((key) => a[key] === b[key]);

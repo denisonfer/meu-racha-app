@@ -75,7 +75,7 @@ export function useEventMatchLive(
     void rachaApi
       .subscribeEventMatch(eventId, {
         onMatchChanged: (seq) => {
-          // Bolinhas, Inclusão, Volta e Saída mudam os Times sem subir o seq da Partida:
+          // Inclusão, Volta e Saída mudam os Times sem subir o seq da Partida:
           // os Times se relêem a todo aviso; só a Partida confere o seq
           void queryClient.invalidateQueries({ queryKey: sortKey });
           if (seq <= (portrait()?.seq ?? 0)) return;

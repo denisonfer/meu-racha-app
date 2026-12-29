@@ -133,6 +133,14 @@ export function useEventMatchActions(rachaId: string, eventId: string) {
     onSettled: settle,
   });
 
+  const setQueueOrder = useMutation({
+    mutationFn: (vars: { expected: string[]; order: string[] }) =>
+      rachaApi.setEventQueueOrder({ eventId, ...vars }),
+    retry: false,
+    onSuccess: (saved) => queryClient.setQueryData(matchKey, saved),
+    onSettled: settle,
+  });
+
   const pause = useMutation({
     mutationFn: (matchId: string) => rachaApi.pauseEventMatch(matchId),
     onSettled: settle,
@@ -258,6 +266,7 @@ export function useEventMatchActions(rachaId: string, eventId: string) {
 
   return {
     startEventMatch: start.mutateAsync,
+    setEventQueueOrder: setQueueOrder.mutateAsync,
     pauseEventMatch: pause.mutateAsync,
     resumeEventMatch: resume.mutateAsync,
     addEventMatchGoal: addGoal.mutateAsync,
