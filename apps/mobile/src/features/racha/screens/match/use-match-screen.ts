@@ -30,11 +30,15 @@ import {
   MATCH_MY_TEAM_NEXT,
   MATCH_QUEUE_EMPTY,
   MATCH_OFFLINE,
+  MATCH_PICK_KEEPER,
   MATCH_TAP_GOAL,
   SORT_NOT_CONDUCTOR,
   matchCardBack,
   matchCardPillA11y,
   matchFailureMessage,
+  matchKeeperLine,
+  matchKeeperSwapA11y,
+  matchPickKeeperA11y,
   matchMyTeamPosition,
   matchQueueStrip,
   matchSelfLeftTitle,
@@ -261,6 +265,25 @@ export function useMatchScreen() {
       )
     : null;
   const queueRows = matchQueueRows(portrait);
+  // lado sem goleiro também escolhe, desde que o Evento tenha algum (um só, antes da 1ª Partida)
+  const canPickKeeper =
+    canConduct && !isOffline && (portrait?.goalkeeperQueue.length ?? 0) > 0;
+  const keeperSide = (
+    side: { teamId: string; teamNumber: number },
+    keeperName: string | undefined
+  ) => ({
+    keeperText: keeperName
+      ? matchKeeperLine(keeperName)
+      : canPickKeeper
+        ? MATCH_PICK_KEEPER
+        : null,
+    keeperLabel: !canPickKeeper
+      ? null
+      : keeperName
+        ? matchKeeperSwapA11y(sortTeamTitle(side.teamNumber), keeperName)
+        : matchPickKeeperA11y(sortTeamTitle(side.teamNumber)),
+    onSwapKeeper: canPickKeeper ? () => openKeeper(side.teamId) : null,
+  });
 
   // o Time da sessão vem dos Times publicados; a fila da Partida só traz número e ordem
   const published =
@@ -630,22 +653,20 @@ export function useMatchScreen() {
             home: {
               teamId: portrait.nextMatch.home.teamId,
               teamNumber: portrait.nextMatch.home.teamNumber,
-              keeperName: nextKeepers?.home?.displayName ?? null,
+              ...keeperSide(
+                portrait.nextMatch.home,
+                nextKeepers?.home?.displayName
+              ),
               isComplete: portrait.nextMatch.home.isComplete,
-              onSwapKeeper:
-                canConduct && !isOffline
-                  ? () => openKeeper(portrait.nextMatch!.home.teamId)
-                  : null,
             },
             away: {
               teamId: portrait.nextMatch.away.teamId,
               teamNumber: portrait.nextMatch.away.teamNumber,
-              keeperName: nextKeepers?.away?.displayName ?? null,
+              ...keeperSide(
+                portrait.nextMatch.away,
+                nextKeepers?.away?.displayName
+              ),
               isComplete: portrait.nextMatch.away.isComplete,
-              onSwapKeeper:
-                canConduct && !isOffline
-                  ? () => openKeeper(portrait.nextMatch!.away.teamId)
-                  : null,
             },
             isRematch: portrait.nextMatch.isRematch,
             canStart: canConduct,
@@ -665,7 +686,18 @@ export function useMatchScreen() {
           }
         : null,
     noNext: Boolean(portrait?.state === "ready" && !portrait.nextMatch),
-    queue: queueRows,
+    queue: {
+      ...queueRows,
+      isEdited: portrait?.queueEdited ?? false,
+      onChangeOrder:
+        canConduct &&
+        !isOffline &&
+        !match &&
+        portrait?.eventStatus === "active" &&
+        portrait.teams.length >= 3
+          ? () => router.push(`/racha/${id}/event/${eventId}/queue-order`)
+          : null,
+    },
     history,
   };
 }

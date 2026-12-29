@@ -111,7 +111,7 @@ name: Trocar confirmados, Partida aberta, Escolher quem vai e rodízio
     visible: "Iniciar"
     timeout: 15000
 - takeScreenshot: 21-proxima-partida
-- tapOn: "Trocar goleiro do Time 1"
+- tapOn: "Goleiro do Time 1: .*Trocar goleiro"
 - waitForAnimationToEnd
 - takeScreenshot: 22-folha-goleiro
 # o previsto do Time 2, dentro da folha (o nome também está na tela por baixo)

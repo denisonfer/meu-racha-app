@@ -181,12 +181,13 @@ if (seed.exitCode !== 0) {
   process.exit(1);
 }
 
-// Troca manual: um Dono e um Racha por fluxo (rascunho e confirmado).
+// Troca manual e ordem da fila: um Dono e um Racha por fluxo (rascunho e confirmados).
 const stampShort = String(stamp).slice(-5);
 const swapEnv: string[] = [];
 for (const [key, confirm] of [
   ["DRAFT", false],
   ["CONF", true],
+  ["QUEUE", true],
 ] as const) {
   const swapEmail = `e2e${stamp}-troca-${key.toLowerCase()}@meuracha.test`;
   const swapPassword = crypto.randomUUID();

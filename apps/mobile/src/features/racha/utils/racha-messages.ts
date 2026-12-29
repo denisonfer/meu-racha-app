@@ -811,6 +811,11 @@ export const matchScoreLine = (home: number, away: number) =>
   `${home} × ${away}`;
 export const matchDurationLine = (clock: string) => `Duração ${clock}`;
 export const matchKeeperLine = (name: string) => `Goleiro · ${name}`;
+export const MATCH_PICK_KEEPER = "Escolher goleiro";
+export const matchKeeperSwapA11y = (team: string, name: string) =>
+  `Goleiro do ${team}: ${name}. Trocar goleiro`;
+export const matchPickKeeperA11y = (team: string) =>
+  `Escolher goleiro do ${team}`;
 export const matchSwapKeeperOf = (team: string) => `Trocar goleiro · ${team}`;
 export const matchGoalScorerTitle = (team: string) => `Autor do gol — ${team}`;
 export const matchAssistHint = (name: string) => `Gol de ${name} — opcional`;
@@ -1193,6 +1198,46 @@ export const conductionLostText = (conductorName: string | null) =>
   conductorName
     ? bolinhasNotConductorText(conductorName)
     : BOLINHAS_NOT_CONDUCTOR_NO_NAME;
+
+// --- Ordem da fila à mão ---
+export const QUEUE_ORDER = "Mudar ordem";
+export const QUEUE_ORDER_SAVE = "Salvar ordem";
+export const QUEUE_ORDER_NEXT_MATCH = "Próximo confronto";
+export const QUEUE_ORDER_WAITING = "Na fila";
+export const QUEUE_ORDER_MOVE_UP = "Mover para cima";
+export const QUEUE_ORDER_MOVE_DOWN = "Mover para baixo";
+export const QUEUE_ORDER_EDITED = "Ordem da fila mudada à mão.";
+export const QUEUE_ORDER_CHANGED =
+  "A ordem dos Times mudou. Confira a lista e mude de novo.";
+export const QUEUE_ORDER_MATCH_STARTED =
+  "Uma Partida começou. Termine a Partida para mudar a ordem.";
+export const QUEUE_ORDER_TWO_TEAMS =
+  "Com menos de 3 Times, o confronto é sempre o mesmo.";
+export const QUEUE_ORDER_BACK = "Voltar à partida";
+export const queueOrderPosition = (
+  team: string,
+  position: number,
+  total: number
+) => `${team}, posição ${position} de ${total}`;
+export const queueStreakLossText = (loss: {
+  teamNumber: number;
+  wins: number;
+}) =>
+  `O Time ${loss.teamNumber} perde a sequência de ${loss.wins} ${loss.wins === 1 ? "vitória" : "vitórias"}.`;
+export function queueOrderFailureMessage(error: unknown): string {
+  const code = error instanceof Error ? error.message : "";
+  switch (code) {
+    case "queue_changed":
+    case "invalid_queue":
+      return QUEUE_ORDER_CHANGED;
+    case "match_open":
+      return QUEUE_ORDER_MATCH_STARTED;
+    case "not_enough_teams":
+      return QUEUE_ORDER_TWO_TEAMS;
+    default:
+      return matchFailureMessage(error);
+  }
+}
 
 export const RESENHA = "Resenha";
 export const RESENHA_SHARE = "Compartilhar";

@@ -1,4 +1,5 @@
 import type { TPosition } from "../profile/types";
+import type { TGameMode } from "../racha/rules";
 import type { TPhotoResolver } from "../sorteio/parse";
 import type {
   TEventMatch,
@@ -90,6 +91,11 @@ const PORTRAIT_STATES = [
   "open",
   "ready",
 ] as const satisfies readonly TMatchPortraitState[];
+const GAME_MODES = [
+  "WINNER_STAYS",
+  "ROTATION",
+  "MAX_WINS",
+] as const satisfies readonly TGameMode[];
 const YELLOW_CARD_MODES = [
   "timed",
   "mark",
@@ -453,6 +459,8 @@ export function parseEventMatch(
     ),
     events: list(raw.events).map((item) => matchEvent(item, photo)),
     nextArrival: arrival(raw.next_arrival),
+    queueEdited: raw.queue_edited == null ? false : bool(raw.queue_edited),
+    gameMode: raw.game_mode == null ? null : oneOf(raw.game_mode, GAME_MODES),
   };
 }
 

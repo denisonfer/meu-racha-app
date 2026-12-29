@@ -964,6 +964,7 @@ export type Database = {
           goalkeepers_per_team: boolean;
           leftover_ids: string[];
           mode: string;
+          queue_edited_after_match: number | null;
           signature: string;
           status: Database["public"]["Enums"]["event_sort_status"];
           super_diff: number;
@@ -983,6 +984,7 @@ export type Database = {
           goalkeepers_per_team: boolean;
           leftover_ids?: string[];
           mode: string;
+          queue_edited_after_match?: number | null;
           signature: string;
           status?: Database["public"]["Enums"]["event_sort_status"];
           super_diff: number;
@@ -1001,6 +1003,7 @@ export type Database = {
           goalkeepers_per_team?: boolean;
           leftover_ids?: string[];
           mode?: string;
+          queue_edited_after_match?: number | null;
           signature?: string;
           status?: Database["public"]["Enums"]["event_sort_status"];
           super_diff?: number;
@@ -2542,6 +2545,10 @@ export type Database = {
       set_event_pix_key: {
         Args: { p_event_id: string; p_holder: string; p_key: string };
         Returns: undefined;
+      };
+      set_event_queue_order: {
+        Args: { p_event_id: string; p_expected: string[]; p_order: string[] };
+        Returns: Json;
       };
       set_member_position_details: {
         Args: {

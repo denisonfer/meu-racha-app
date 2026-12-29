@@ -1,10 +1,12 @@
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
 import {
   MATCH_KEEPER_FIRST,
   MATCH_QUEUE_NEXT,
   MATCH_TEAMS_QUEUE,
+  QUEUE_ORDER,
+  QUEUE_ORDER_EDITED,
   SORT_GOALKEEPER_QUEUE,
   SORT_INCOMPLETE,
   sortGoalkeeperQueuePosition,
@@ -28,16 +30,41 @@ export type TMatchKeeperQueueRow = {
 type TMatchQueueProps = {
   teams: TMatchTeamQueueRow[];
   keepers: TMatchKeeperQueueRow[];
+  isEdited?: boolean;
+  onChangeOrder?: (() => void) | null;
 };
 
-export const MatchQueue = ({ teams, keepers }: TMatchQueueProps) => {
+export const MatchQueue = ({
+  teams,
+  keepers,
+  isEdited = false,
+  onChangeOrder = null,
+}: TMatchQueueProps) => {
   const nextTeamId = teams[0]?.teamId;
 
   return (
     <View style={styles.block}>
       {teams.length > 0 ? (
-        <Text preset="h3" accessibilityRole="header">
-          {MATCH_TEAMS_QUEUE}
+        <View style={styles.titleRow}>
+          <Text preset="h3" accessibilityRole="header">
+            {MATCH_TEAMS_QUEUE}
+          </Text>
+          {onChangeOrder ? (
+            <Pressable
+              onPress={onChangeOrder}
+              accessibilityRole="button"
+              style={styles.changeOrder}
+            >
+              <Text preset="small" color="action">
+                {QUEUE_ORDER}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {isEdited ? (
+        <Text preset="small" color="muted">
+          {QUEUE_ORDER_EDITED}
         </Text>
       ) : null}
       {teams.map((team) => {
@@ -110,6 +137,14 @@ const styles = StyleSheet.create({
     gap: theme.space[8],
     marginBottom: theme.space[16],
   },
+  titleRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: theme.space[16],
+  },
+  changeOrder: { minHeight: theme.minTouch, justifyContent: "center" },
   keeperTitle: { marginTop: theme.space[8] },
   identity: {
     flexDirection: "row",

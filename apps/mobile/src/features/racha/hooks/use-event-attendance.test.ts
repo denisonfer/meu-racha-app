@@ -14,8 +14,10 @@ mock.module("@/lib/supabase", () => ({ supabase: {} }));
 // só traz o react-native, que o bun não carrega
 mock.module("@/features/auth", () => ({ useSession: () => ({}) }));
 
+// o mock vale para a suíte inteira: leva os mesmos exports do use-match-screen.test
 mock.module("react-native", () => ({
-  AppState: { addEventListener: () => {} },
+  Vibration: { vibrate: () => {} },
+  AppState: { addEventListener: () => ({ remove: () => {} }) },
 }));
 const { queryClient } = await import("@/lib/query-client");
 

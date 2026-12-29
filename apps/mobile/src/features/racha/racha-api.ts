@@ -122,6 +122,8 @@ const RAISE_EXCEPTION_CODES = [
   "position_invalid",
   "position_detail_required",
   "position_detail_mismatch",
+  "queue_changed",
+  "invalid_queue",
   "match_open",
   "no_open_match",
   "not_enough_teams",
@@ -1544,6 +1546,21 @@ async function startEventMatch(
   return parseMatchJson(data);
 }
 
+/** `expected` é a ordem que a tela mostrou: se a fila mudou, o banco recusa. */
+async function setEventQueueOrder(input: {
+  eventId: string;
+  expected: string[];
+  order: string[];
+}): Promise<TEventMatch> {
+  const { data, error, status } = await supabase.rpc("set_event_queue_order", {
+    p_event_id: input.eventId,
+    p_expected: input.expected,
+    p_order: input.order,
+  });
+  if (error) throw toCodedError(error, status);
+  return parseMatchJson(data);
+}
+
 async function pauseEventMatch(matchId: string): Promise<TEventMatch> {
   const { data, error, status } = await supabase.rpc("pause_event_match", {
     p_match_id: matchId,
@@ -1899,6 +1916,7 @@ export const rachaApi = {
   getSeasonRanking,
   getSeasonEvents,
   startEventMatch,
+  setEventQueueOrder,
   pauseEventMatch,
   resumeEventMatch,
   addEventMatchGoal,

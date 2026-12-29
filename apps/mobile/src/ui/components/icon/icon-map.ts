@@ -16,6 +16,7 @@ import {
   Eye,
   EyeOff,
   Flag,
+  GripVertical,
   HandCoins,
   Info,
   LogOut,
@@ -80,6 +81,7 @@ export const iconMap = {
   expand: Maximize2,
   charge: HandCoins,
   swap: ArrowLeftRight,
+  grip: GripVertical,
 } as const;
 
 export type TIconName = keyof typeof iconMap;

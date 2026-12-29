@@ -4,14 +4,14 @@ import { theme } from "@/ui/theme";
 import {
   MATCH_REMATCH,
   MATCH_START,
-  matchKeeperLine,
   sortTeamTitle,
 } from "../../utils/racha-messages";
 
 type TMatchBetweenSide = {
   teamId: string;
   teamNumber: number;
-  keeperName: string | null;
+  keeperText: string | null;
+  keeperLabel: string | null;
   isComplete: boolean;
   onSwapKeeper: (() => void) | null;
 };
@@ -28,7 +28,8 @@ type TMatchBetweenProps = {
 
 const SideCard = ({
   teamNumber,
-  keeperName,
+  keeperText,
+  keeperLabel,
   isComplete,
   onSwapKeeper,
 }: TMatchBetweenSide) => {
@@ -38,21 +39,21 @@ const SideCard = ({
       <View style={styles.incomplete}>
         <Text preset="h3">{team}</Text>
       </View>
-      {keeperName ? (
+      {keeperText ? (
         onSwapKeeper ? (
           <Pressable
             onPress={onSwapKeeper}
             accessibilityRole="button"
-            accessibilityLabel={`Trocar goleiro do ${team}`}
+            accessibilityLabel={keeperLabel ?? keeperText}
             style={styles.keeperHit}
           >
             <Text preset="small" color="action">
-              {matchKeeperLine(keeperName)}
+              {keeperText}
             </Text>
           </Pressable>
         ) : (
           <Text preset="small" color="muted">
-            {matchKeeperLine(keeperName)}
+            {keeperText}
           </Text>
         )
       ) : null}

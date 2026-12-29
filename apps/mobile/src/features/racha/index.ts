@@ -29,6 +29,7 @@ export * from "./screens/sort/include-sort-screen";
 export * from "./screens/bolinhas/bolinhas-screen";
 export * from "./screens/bolinhas/bolinhas-reveal-screen";
 export * from "./screens/swap/swap-screen";
+export * from "./screens/queue-order/queue-order-screen";
 export * from "./screens/match/match-screen";
 export * from "./screens/match/match-goal-screen";
 export * from "./screens/match/match-finish-screen";

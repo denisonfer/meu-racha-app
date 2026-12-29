@@ -4,6 +4,7 @@ import {
   MAX_WINS_MIN,
   OUTFIELD_PER_TEAM_MAX,
   OUTFIELD_PER_TEAM_MIN,
+  tieReturnOrderApplies,
   TGameMode,
   TRachaRules,
   TTieReturnOrder,
@@ -102,6 +103,9 @@ export const RulesSection = ({
   isHintVisible = true,
   lockMessage = null,
 }: TRulesSectionProps) => {
+  const isTieRuleVisible = rules.gameMode !== "ROTATION";
+  const isReturnOrderVisible = tieReturnOrderApplies(rules);
+
   return (
     <View style={[styles.card, isDisabled && styles.cardDisabled]}>
       <Pressable
@@ -174,8 +178,8 @@ export const RulesSection = ({
             ) : null}
           </View>
 
-          {rules.gameMode === "ROTATION" ? null : (
-            <View style={[styles.field, styles.divided, styles.stack]}>
+          <View style={[styles.field, styles.divided, styles.stack]}>
+            {isTieRuleVisible ? (
               <ChipGroup
                 label="Regra de empate"
                 options={TIE_RULE_OPTIONS}
@@ -184,18 +188,23 @@ export const RulesSection = ({
                 hint={TIE_RULE_DESCRIPTION[rules.tieRule]}
                 isDisabled={isDisabled}
               />
-              {rules.tieRule === "BOTH_OUT" ? (
-                <ChipGroup
-                  label="Quem volta primeiro para a fila"
-                  options={RETURN_ORDER_OPTIONS}
-                  value={rules.tieReturnOrder}
-                  onChange={(value) => onChange("tieReturnOrder", value)}
-                  isDisabled={isDisabled}
-                  isFullWidth
-                />
-              ) : null}
-            </View>
-          )}
+            ) : null}
+            {isReturnOrderVisible ? (
+              <ChipGroup
+                label="Quem volta primeiro para a fila"
+                options={RETURN_ORDER_OPTIONS}
+                value={rules.tieReturnOrder}
+                onChange={(value) => onChange("tieReturnOrder", value)}
+                hint={
+                  isTieRuleVisible && rules.tieRule !== "BOTH_OUT"
+                    ? "Vale quando os dois times saem."
+                    : undefined
+                }
+                isDisabled={isDisabled}
+                isFullWidth
+              />
+            ) : null}
+          </View>
 
           <View style={[styles.field, styles.divided, styles.row]}>
             <View style={styles.rowTexts}>

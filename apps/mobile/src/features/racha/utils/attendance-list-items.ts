@@ -49,7 +49,8 @@ export type TAttendanceListItem<TRow extends { key: string }> =
 
 export type TAttendanceSections<TRow extends { key: string }> = {
   isAdmin: boolean;
-  confirmedRows: TRow[];
+  confirmedGroups: TGroup<TRow>[];
+  showConfirmedGroupTitles: boolean;
   waitlistedRows: TRow[];
   waitlistedTitle: string;
   leftGroups: TGroup<TRow>[];
@@ -124,12 +125,12 @@ export function buildAttendanceListItems<TRow extends { key: string }>(
     prevBottom = SECTION_HEAD_BOTTOM;
   };
 
-  if (s.confirmedRows.length > 0) {
+  if (s.confirmedGroups.length > 0) {
     if (s.isAdmin) {
       items.push({ type: "colHead", key: "colHead", spaceBefore: GAP });
       prevBottom = COL_HEAD_BOTTOM;
     }
-    pushRows("confirmed", s.confirmedRows, GAP + prevBottom, GROUP_BOTTOM);
+    pushGroups("confirmed", s.confirmedGroups, s.showConfirmedGroupTitles);
   }
 
   if (s.waitlistedRows.length > 0) {

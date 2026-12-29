@@ -9,12 +9,13 @@ const compareNames = new Intl.Collator("pt-BR").compare;
 
 function arrivalKey(person: TConfirmedPerson) {
   if (!person.didAttend) return { group: 2, millis: 0, micros: 0 };
-  if (person.arrivedAt === null) return { group: 0, millis: 0, micros: 0 };
+  // o banco sempre grava a hora: nulo é toque ainda sem resposta, o mais recente
+  if (person.arrivedAt === null) return { group: 1, millis: 0, micros: 0 };
 
   // Date resolve o offset. A fração fica separada para manter os microssegundos do banco.
   const fraction = person.arrivedAt.match(/\.\d{1,6}(?=[+-]|Z$)/)?.[0] ?? "";
   return {
-    group: 1,
+    group: 0,
     millis: Date.parse(person.arrivedAt.replace(fraction, "")),
     micros: Number(fraction.slice(1).padEnd(6, "0")),
   };

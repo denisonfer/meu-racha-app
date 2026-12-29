@@ -1,6 +1,7 @@
 /** Retrato da Partida — camelCase do jsonb de get_event_match. */
 
 import type { TPosition } from "../profile/types";
+import type { TGameMode } from "../racha/rules";
 
 export type TMatchEventStatus = "upcoming" | "active" | "finished";
 
@@ -222,6 +223,8 @@ export type TEventMatch = {
   pendingReinforcements: TMatchPendingReinforcement[];
   events: TMatchEvent[];
   nextArrival: TMatchArrival;
+  queueEdited: boolean;
+  gameMode: TGameMode | null; // null: banco ainda sem o campo
 };
 
 export type TMatchFinishPreview = {
