@@ -28,6 +28,10 @@ export type TSortPlayer = TSortPerson & {
   secondaryPosition: TPosition | null;
   // camada da principal pelo tamanho de Time do Evento; nula = pendente
   primaryLayer: TPositionLayer | null;
+  secondaryLayer: TPositionLayer | null;
+  // posição que o Sorteio usou no lugar da principal: a de hoje ou a secundária
+  todayPosition: TPosition | null;
+  todayLayer: TPositionLayer | null;
   enteredAt: string;
 };
 
@@ -64,6 +68,15 @@ export type TSortSuperWarning = {
   playerIds: string[];
 };
 
+/** Escolha do Condutor que vale só neste Evento. */
+export type TSortTodayChoice = {
+  personId: string;
+  position: TPosition;
+  layer: TPositionLayer;
+  // manteve a principal: nos Times o todayLayer dela é nulo
+  isPrimary: boolean;
+};
+
 type TSortProposalCounts = {
   eventId: string;
   lineCount: number;
@@ -76,6 +89,10 @@ type TSortProposalCounts = {
   notAttendedCount: number;
   // toques de troca no rascunho; também em stale, porque re-sortear as desfaz
   swapCount: number;
+  todayChoices: TSortTodayChoice[];
+  // o Time incompleto difere do que o último Sorteio comum deixou
+  leftoverEdited: boolean;
+  hasCompleteSwap: boolean;
 };
 
 /** Quem mudou de Time, com o Time de onde saiu. */

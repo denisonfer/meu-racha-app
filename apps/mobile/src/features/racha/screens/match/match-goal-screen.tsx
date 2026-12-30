@@ -57,6 +57,7 @@ export const MatchGoalScreen = () => {
         </Pressable>
       ) : null}
       <ScrollView
+        nestedScrollEnabled
         style={styles.list}
         contentContainerStyle={styles.listContent}
       >

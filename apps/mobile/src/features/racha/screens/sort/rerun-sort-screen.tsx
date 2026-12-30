@@ -6,7 +6,7 @@ import {
 } from "../../utils/racha-messages";
 import { useRerunSortScreen } from "./use-rerun-sort-screen";
 
-/** Re-sortear apaga as trocas do rascunho: só com a confirmação do Condutor. */
+/** Sortear por cima das trocas do rascunho: só com a confirmação do Condutor. */
 export const RerunSortScreen = () => {
   const { message, isRerunning, failureMessage, rerun, cancel } =
     useRerunSortScreen();

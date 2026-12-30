@@ -83,7 +83,7 @@ export const MatchReinforcementScreen = () => {
         </View>
       ) : step === "pick" ? (
         <View style={styles.body}>
-          <ScrollView style={styles.list}>
+          <ScrollView nestedScrollEnabled style={styles.list}>
             <OptionList
               options={pickRows.map((row) => ({
                 value: row.value,
@@ -124,7 +124,11 @@ export const MatchReinforcementScreen = () => {
         </View>
       ) : (
         <View style={styles.body}>
-          <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            nestedScrollEnabled
+            style={styles.list}
+            showsVerticalScrollIndicator={false}
+          >
             <OptionList
               options={options}
               value={choice}

@@ -10,7 +10,14 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { BackHandler, Pressable, StyleSheet, View } from "react-native";
+import {
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useAppSafeArea } from "@/ui/hooks/use-app-safe-area";
 import { theme } from "@/ui/theme";
@@ -23,6 +30,9 @@ export const BOTTOM_SHEET_SCREEN_OPTIONS = {
   animation: "fade",
   contentStyle: { backgroundColor: "transparent" },
 } as const;
+
+// altura do puxador padrão da biblioteca
+const HANDLE_HEIGHT = 24;
 
 export type TBottomSheetProps = PropsWithChildren<{
   title: string;
@@ -63,7 +73,8 @@ export const BottomSheet = ({
 }: TBottomSheetProps) => {
   const sheetRef = useRef<GorhomBottomSheet>(null);
   const close = useBottomSheetClose();
-  const { bottom } = useAppSafeArea();
+  const { top, bottom } = useAppSafeArea();
+  const { height } = useWindowDimensions();
   // sem gesto no miolo (o arrasto está desligado), o toque numa View comum
   // da folha descia até o toque do fundo no Android e fechava a folha; este
   // nunca ativa, então só para a busca e não tira o toque dos Pressable
@@ -86,8 +97,9 @@ export const BottomSheet = ({
       // (gorhom/react-native-bottom-sheet#1994)
       accessible={false}
       enablePanDownToClose={false}
-      // o arrasto no miolo fica com a ScrollView da tela, que tem teto de
-      // altura; um BottomSheetScrollView faria a folha medir a lista inteira
+      // o arrasto no miolo fica com a ScrollView abaixo e com a da tela, que tem
+      // teto de altura; a rolagem da biblioteca não funciona dentro do
+      // BottomSheetView (gorhom/react-native-bottom-sheet#2539)
       enableContentPanningGesture={false}
       onClose={close}
       backdropComponent={(props) => (
@@ -102,32 +114,36 @@ export const BottomSheet = ({
       handleIndicatorStyle={styles.handle}
     >
       <GestureDetector gesture={blockFallThrough}>
-        <BottomSheetView
-          accessibilityViewIsModal
-          style={[styles.sheet, { paddingBottom: bottom }]}
-        >
-          <View style={styles.header}>
-            {leading}
-            <View style={styles.headerTexts}>
-              <Text preset="h2" accessibilityRole="header">
-                {title}
-              </Text>
-              {supporting}
+        <BottomSheetView accessibilityViewIsModal>
+          {/* só rola quando o texto grande não cabe na tela */}
+          <ScrollView
+            style={[styles.scroll, { maxHeight: height - top - HANDLE_HEIGHT }]}
+            contentContainerStyle={[styles.sheet, { paddingBottom: bottom }]}
+            alwaysBounceVertical={false}
+          >
+            <View style={styles.header}>
+              {leading}
+              <View style={styles.headerTexts}>
+                <Text preset="h2" accessibilityRole="header">
+                  {title}
+                </Text>
+                {supporting}
+              </View>
+              {hasCloseButton ? (
+                <Pressable
+                  onPress={() => sheetRef.current?.close()}
+                  disabled={isBusy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Fechar"
+                  accessibilityState={{ disabled: isBusy }}
+                  style={styles.closeButton}
+                >
+                  <Icon name="close" size={22} />
+                </Pressable>
+              ) : null}
             </View>
-            {hasCloseButton ? (
-              <Pressable
-                onPress={() => sheetRef.current?.close()}
-                disabled={isBusy}
-                accessibilityRole="button"
-                accessibilityLabel="Fechar"
-                accessibilityState={{ disabled: isBusy }}
-                style={styles.closeButton}
-              >
-                <Icon name="close" size={22} />
-              </Pressable>
-            ) : null}
-          </View>
-          {children}
+            {children}
+          </ScrollView>
         </BottomSheetView>
       </GestureDetector>
     </GorhomBottomSheet>
@@ -140,6 +156,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
   },
   handle: { backgroundColor: theme.colors.border },
+  scroll: { flexGrow: 0 },
   sheet: { gap: 20, paddingTop: theme.space[8], paddingHorizontal: 20 },
   header: { flexDirection: "row", alignItems: "center", gap: 16 },
   headerTexts: { flex: 1, gap: 2, paddingTop: 2 },

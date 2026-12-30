@@ -270,6 +270,9 @@ export type TAttendancePerson = {
   secondaryPosition: TPosition | null;
   // camada da principal pelo tamanho de Time do Evento; nula em jogador de linha = pendente
   primaryLayer: TPositionLayer | null;
+  // posição só deste Evento; nulas até confirmar o Sorteio, inclusive para o Condutor
+  todayPosition: TPosition | null;
+  todayLayer: TPositionLayer | null;
   role: TMemberRole | null;
   stars: number | null;
   isSuperStar: boolean;

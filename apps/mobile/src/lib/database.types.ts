@@ -173,6 +173,9 @@ export type Database = {
           event_plays_as: Database["public"]["Enums"]["plays_as"] | null;
           profile_id: string;
           status: Database["public"]["Enums"]["attendance_status"];
+          today_position: Database["public"]["Enums"]["position"] | null;
+          today_position_detail:
+            Database["public"]["Enums"]["position_detail"] | null;
           waitlisted_at: string | null;
         };
         ComputedFields: never;
@@ -183,6 +186,9 @@ export type Database = {
           event_plays_as?: Database["public"]["Enums"]["plays_as"] | null;
           profile_id: string;
           status: Database["public"]["Enums"]["attendance_status"];
+          today_position?: Database["public"]["Enums"]["position"] | null;
+          today_position_detail?:
+            Database["public"]["Enums"]["position_detail"] | null;
           waitlisted_at?: string | null;
         };
         Update: {
@@ -192,6 +198,9 @@ export type Database = {
           event_plays_as?: Database["public"]["Enums"]["plays_as"] | null;
           profile_id?: string;
           status?: Database["public"]["Enums"]["attendance_status"];
+          today_position?: Database["public"]["Enums"]["position"] | null;
+          today_position_detail?:
+            Database["public"]["Enums"]["position_detail"] | null;
           waitlisted_at?: string | null;
         };
         Relationships: [
@@ -339,6 +348,9 @@ export type Database = {
           secondary_position_detail:
             Database["public"]["Enums"]["position_detail"] | null;
           stars: number | null;
+          today_position: Database["public"]["Enums"]["position"] | null;
+          today_position_detail:
+            Database["public"]["Enums"]["position_detail"] | null;
         };
         ComputedFields: never;
         Insert: {
@@ -358,6 +370,9 @@ export type Database = {
           secondary_position_detail?:
             Database["public"]["Enums"]["position_detail"] | null;
           stars?: number | null;
+          today_position?: Database["public"]["Enums"]["position"] | null;
+          today_position_detail?:
+            Database["public"]["Enums"]["position_detail"] | null;
         };
         Update: {
           arrived_at?: string | null;
@@ -376,6 +391,9 @@ export type Database = {
           secondary_position_detail?:
             Database["public"]["Enums"]["position_detail"] | null;
           stars?: number | null;
+          today_position?: Database["public"]["Enums"]["position"] | null;
+          today_position_detail?:
+            Database["public"]["Enums"]["position_detail"] | null;
         };
         Relationships: [
           {
@@ -1232,6 +1250,9 @@ export type Database = {
             Database["public"]["Enums"]["position"] | null;
           stars_snapshot: number;
           team_id: string;
+          today_position: Database["public"]["Enums"]["position"] | null;
+          today_position_detail:
+            Database["public"]["Enums"]["position_detail"] | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1252,6 +1273,9 @@ export type Database = {
             Database["public"]["Enums"]["position"] | null;
           stars_snapshot: number;
           team_id: string;
+          today_position?: Database["public"]["Enums"]["position"] | null;
+          today_position_detail?:
+            Database["public"]["Enums"]["position_detail"] | null;
         };
         Update: {
           entered_at?: string;
@@ -1271,6 +1295,9 @@ export type Database = {
             Database["public"]["Enums"]["position"] | null;
           stars_snapshot?: number;
           team_id?: string;
+          today_position?: Database["public"]["Enums"]["position"] | null;
+          today_position_detail?:
+            Database["public"]["Enums"]["position_detail"] | null;
         };
         Relationships: [
           {
@@ -2103,6 +2130,10 @@ export type Database = {
         };
         Returns: number;
       };
+      apply_event_today_positions: {
+        Args: { p_choices: Json; p_event_id: string; p_version: number };
+        Returns: Json;
+      };
       approve_join_request: {
         Args: {
           p_primary_position_detail?: Database["public"]["Enums"]["position_detail"];
@@ -2121,6 +2152,10 @@ export type Database = {
       can_read_receipt_object: { Args: { p_name: string }; Returns: boolean };
       cancel_attendance: { Args: { p_event_id: string }; Returns: undefined };
       cancel_event: { Args: { p_event_id: string }; Returns: undefined };
+      clear_event_today_position: {
+        Args: { p_event_id: string; p_person_id: string };
+        Returns: Json;
+      };
       confirm_attendance: { Args: { p_event_id: string }; Returns: undefined };
       confirm_email_verified: {
         Args: Record<PropertyKey, never>;
@@ -2354,6 +2389,8 @@ export type Database = {
           sort_confirmed: boolean;
           stars: number;
           status: Database["public"]["Enums"]["attendance_status"];
+          today_layer: string;
+          today_position: Database["public"]["Enums"]["position"];
         }[];
       };
       list_join_requests: {
@@ -2589,6 +2626,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      start_event_sort: { Args: { p_event_id: string }; Returns: Json };
       start_receipt: {
         Args: { p_event_id: string; p_object_path: string };
         Returns: string;

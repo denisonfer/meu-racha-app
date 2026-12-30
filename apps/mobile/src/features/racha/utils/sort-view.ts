@@ -9,21 +9,29 @@ import {
 } from "@meu-racha/domain";
 import type { TAttendancePerson } from "../racha-types";
 
+// Avulso já entra confirmado: só a Saída o tira do elenco
+const isInRoster = (person: TAttendancePerson) =>
+  person.kind === "guest"
+    ? person.status !== "left"
+    : person.status === "confirmed";
+
 /**
- * Quem trava o Sorteio: entra no elenco (confirmado ou Avulso, com "veio") e
- * é de linha sem camada. Mesmo corte de private.assert_no_position_detail_pending.
+ * O elenco que o Sorteio veria agora, contado pela Presença: o rascunho só o
+ * Condutor lê. Pendente é o corte de private.assert_no_position_detail_pending.
  */
-export const sortPendingPeople = (people: TAttendancePerson[]) =>
-  people
-    .filter(
-      (person) =>
-        person.didAttend &&
-        (person.kind === "guest"
-          ? person.status !== "left"
-          : person.status === "confirmed") &&
-        isLayerPending(person)
-    )
-    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+export function sortRosterCounts(people: TAttendancePerson[]) {
+  const roster = people.filter(isInRoster);
+  const attended = roster.filter((person) => person.didAttend);
+  const goalkeeperCount = attended.filter(
+    (person) => person.playsAs === "GOALKEEPER"
+  ).length;
+  return {
+    lineCount: attended.length - goalkeeperCount,
+    goalkeeperCount,
+    notAttendedCount: roster.length - attended.length,
+    pendingCount: attended.filter(isLayerPending).length,
+  };
+}
 
 /** Membro ou Avulso: o banco identifica por exatamente um dos dois ids. */
 export const sortPersonId = (person: TSortPerson): string =>

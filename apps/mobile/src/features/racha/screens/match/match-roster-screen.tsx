@@ -16,6 +16,7 @@ export const MatchRosterScreen = () => {
       supporting={<Text color="muted">{MATCH_ROSTER_TEXT}</Text>}
     >
       <ScrollView
+        nestedScrollEnabled
         style={styles.list}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}

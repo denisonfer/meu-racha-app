@@ -57,7 +57,8 @@ export function SegmentedControl<V extends string>({
 const styles = StyleSheet.create({
   track: {
     flexDirection: "row",
-    height: 44,
+    // mínimo, não fixo: cresce quando o texto do sistema é grande
+    minHeight: 44,
     padding: 3,
     borderRadius: theme.radius.control,
     backgroundColor: theme.colors.surface,
@@ -75,6 +76,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
     fontFamily: "Manrope-Medium",
+    textAlign: "center",
   },
   labelSelected: {
     fontFamily: "Manrope-Bold",

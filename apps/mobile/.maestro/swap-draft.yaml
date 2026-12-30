@@ -1,9 +1,9 @@
 appId: app.meuracha
-name: Troca no rascunho e Re-sortear
+name: Troca no rascunho e sortear de novo
 ---
 - runFlow: subflows/login-swap-draft.yaml
 - extendedWaitUntil:
-    visible: "Times sorteados"
+    visible: "Confirmar times"
     timeout: 20000
 - takeScreenshot: 01-proposta
 # marca; outro do mesmo Time passa a marcação; o de outro Time troca
@@ -33,13 +33,13 @@ name: Troca no rascunho e Re-sortear
     element: "1 TROCA"
     direction: UP
 - takeScreenshot: 04-selo-1-troca
-- tapOn: "Re-sortear"
-- assertVisible: "Re-sortear os Times\\?"
+- tapOn: "Sortear de novo"
+- assertVisible: "Sortear de novo\\?"
 - waitForAnimationToEnd
 - takeScreenshot: 05-confirmar-resortear
 - tapOn:
     text: "Voltar"
-    below: "Re-sortear os Times\\?"
+    below: "Sortear de novo\\?"
 - extendedWaitUntil:
     visible: "1 TROCA"
     timeout: 10000
@@ -70,15 +70,15 @@ name: Troca no rascunho e Re-sortear
 - extendedWaitUntil:
     visible: "2 TROCAS"
     timeout: 20000
-- tapOn: "Re-sortear"
-- assertVisible: "Re-sortear os Times\\?"
+- tapOn: "Sortear de novo"
+- assertVisible: "Sortear de novo\\?"
 - waitForAnimationToEnd
 - takeScreenshot: 06-resortear-plural
 - tapOn:
-    text: "Re-sortear"
-    below: "Re-sortear os Times\\?"
+    text: "Sortear de novo"
+    below: "Sortear de novo\\?"
 - extendedWaitUntil:
     notVisible: "2 TROCAS"
     timeout: 15000
-- assertVisible: "Times sorteados"
+- assertVisible: "Confirmar times"
 - takeScreenshot: 07-resorteado

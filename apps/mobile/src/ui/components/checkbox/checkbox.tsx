@@ -36,7 +36,7 @@ export const Checkbox = ({
                 ? theme.colors.danger
                 : isChecked
                   ? theme.colors.action
-                  : theme.colors.border,
+                  : theme.colors.muted,
             },
           ]}
         >

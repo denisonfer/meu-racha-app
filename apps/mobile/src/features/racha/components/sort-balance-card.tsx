@@ -1,8 +1,9 @@
 import { StyleSheet, View } from "react-native";
 import { Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
+import { useIsLargeText } from "../hooks/use-is-large-text";
 
-type TSortBalanceCardProps = {
+export type TSortBalanceCardProps = {
   scoreText: string;
   label: string;
   caption: string;
@@ -15,19 +16,27 @@ export const SortBalanceCard = ({
   label,
   caption,
   accessibilityLabel,
-}: TSortBalanceCardProps) => (
-  <View style={styles.card} accessible accessibilityLabel={accessibilityLabel}>
-    <Text preset="score" color="action" style={styles.score}>
-      {scoreText}
-    </Text>
-    <View style={styles.texts}>
-      <Text preset="h3">{label}</Text>
-      <Text preset="small" color="muted">
-        {caption}
+}: TSortBalanceCardProps) => {
+  const isLargeText = useIsLargeText();
+
+  return (
+    <View
+      style={[styles.card, isLargeText && styles.cardStacked]}
+      accessible
+      accessibilityLabel={accessibilityLabel}
+    >
+      <Text preset="score" color="action" style={styles.score}>
+        {scoreText}
       </Text>
+      <View style={[styles.texts, !isLargeText && styles.textsBeside]}>
+        <Text preset="h3">{label}</Text>
+        <Text preset="small" color="muted">
+          {caption}
+        </Text>
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   card: {
@@ -38,6 +47,13 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.card,
     backgroundColor: theme.colors.surface,
   },
+  cardStacked: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    // no maior texto do iOS, "equilibrado" só cabe inteiro com a margem menor
+    paddingHorizontal: theme.space[8],
+  },
   score: { fontSize: 48, lineHeight: 48, fontVariant: ["tabular-nums"] },
-  texts: { flex: 1, gap: 2 },
+  texts: { gap: 2 },
+  textsBeside: { flex: 1 },
 });

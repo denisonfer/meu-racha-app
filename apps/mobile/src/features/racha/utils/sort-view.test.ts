@@ -4,8 +4,8 @@ import {
   joinNames,
   missingToComplete,
   sortGoalkeeperEntries,
-  sortPendingPeople,
   sortPositionText,
+  sortRosterCounts,
   superWarningNames,
 } from "./sort-view";
 import type { TAttendancePerson } from "../racha-types";
@@ -32,6 +32,8 @@ const attendee = (
   primaryPosition: "DEFENDER",
   secondaryPosition: null,
   primaryLayer: null,
+  todayPosition: null,
+  todayLayer: null,
   role: "PLAYER",
   stars: 3,
   isSuperStar: false,
@@ -45,31 +47,36 @@ const attendee = (
   ...patch,
 });
 
-describe("sortPendingPeople", () => {
-  test("só quem veio, de linha e sem camada, em ordem alfabética", () => {
+describe("sortRosterCounts", () => {
+  test("conta quem veio e separa quem trava o Sorteio", () => {
     const people = [
-      attendee("Bruno"),
       attendee("Ana"),
       attendee("Caio", { primaryLayer: "CENTER_BACK" }),
       attendee("Davi", { didAttend: false }),
       attendee("Edu", { playsAs: "GOALKEEPER", primaryPosition: null }),
       attendee("Fábio", { status: "waitlisted" }),
       attendee("Gil", { status: "left" }),
+      attendee("Hugo", { status: null, didAttend: false }),
     ];
-    expect(sortPendingPeople(people).map((p) => p.name)).toEqual([
-      "Ana",
-      "Bruno",
-    ]);
+    expect(sortRosterCounts(people)).toEqual({
+      lineCount: 2,
+      goalkeeperCount: 1,
+      notAttendedCount: 1,
+      pendingCount: 1,
+    });
   });
 
   test("Avulso entra com status nulo e sai se saiu", () => {
     const guest = (name: string, status: TAttendancePerson["status"]) =>
       attendee(name, { kind: "guest", profileId: null, guestId: name, status });
     expect(
-      sortPendingPeople([guest("Léo", null), guest("Rui", "left")]).map(
-        (p) => p.name
-      )
-    ).toEqual(["Léo"]);
+      sortRosterCounts([guest("Léo", null), guest("Rui", "left")])
+    ).toEqual({
+      lineCount: 1,
+      goalkeeperCount: 0,
+      notAttendedCount: 0,
+      pendingCount: 1,
+    });
   });
 });
 
@@ -88,6 +95,9 @@ const player = (id: string, name: string): TSortPlayer => ({
   primaryPosition: "DEFENDER",
   secondaryPosition: "ANY",
   primaryLayer: "DEFENDER",
+  secondaryLayer: null,
+  todayPosition: null,
+  todayLayer: null,
   enteredAt: "2026-10-03T10:00:00Z",
 });
 

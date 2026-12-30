@@ -62,7 +62,7 @@ function renderAttendance(outfieldPerTeam: number, fixtures: TFixture[]) {
   });
   let screen!: ReturnType<typeof useAttendanceScreen>;
   function Probe() {
-    screen = useAttendanceScreen();
+    screen = useAttendanceScreen({ isOffline: false });
     return null;
   }
   renderToString(
@@ -160,6 +160,12 @@ test("8 na linha: Posição pendente é grupo, inclusive sozinho", () => {
   const ana = { id: "a", name: "Ana", layer: null, arrivedAt: at("22:05") };
   const { screen, lines } = renderAttendance(8, [ana]);
   expect(lines).toEqual(["Posição pendente · 1", "Ana"]);
+  // sem precisar abrir outra tela
+  const row = screen.listItems.find((item) => item.type === "row");
+  expect(row?.type === "row" && row.row.view.actions?.[0]).toEqual({
+    label: "Completar",
+    accessibilityLabel: "Completar a posição de Ana",
+  });
   expect(screen.pendingNotice?.title).toBe("1 jogador sem subdivisão.");
 });
 
@@ -169,4 +175,16 @@ test("7 na linha: uma pessoa só dispensa título e aviso", () => {
   ]);
   expect(lines).toEqual(["Ana"]);
   expect(screen.pendingNotice).toBeNull();
+});
+
+test("3: quem trava o Sorteio vai para o topo dos Confirmados", () => {
+  const { lines } = renderAttendance(8, [
+    ...squad,
+    { id: "p", name: "Pedro", layer: null },
+  ]);
+  expect(lines.slice(0, 3)).toEqual([
+    "Posição pendente · 1",
+    "Pedro",
+    "Goleiros · 2",
+  ]);
 });

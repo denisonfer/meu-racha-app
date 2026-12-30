@@ -360,4 +360,104 @@ begin
   raise notice 'PASS: cancel_event gera crédito da diária paga em dinheiro';
 end $$;
 
+-- Confirmar de novo com o Evento cheio (dono, 29/12/2026): quem já tem a vaga fica com ela.
+do $$
+declare
+  v_ids uuid[] := array(select gen_random_uuid() from generate_series(1, 6));
+  v_owner uuid := v_ids[1];
+  v_paid uuid := v_ids[2];
+  v_monthly uuid := v_ids[3];
+  v_wait uuid := v_ids[4];
+  v_wait_2 uuid := v_ids[5];
+  v_new uuid := v_ids[6];
+  v_racha uuid;
+  v_event uuid;
+  v_day date := current_date + 14;
+  v_id uuid;
+  v_way text;
+  v_limit smallint;
+  v_before jsonb;
+  v_after jsonb;
+begin
+  insert into auth.users (id, raw_user_meta_data)
+  select x, '{"display_name":"Prova Vaga","birth_date":"1990-01-01","terms_accepted":true}'::jsonb from unnest(v_ids) x;
+  insert into public.racha
+    (name, invite_code, place, is_paid, price, spot_limit, monthly_price, outfield_per_team)
+  values ('Prova Vaga', 'ZZZZPB', 'Quadra Vaga', true, 50, 10, 100, 3)
+  returning id into v_racha;
+  insert into public.member (racha_id, profile_id, role, plays_as, primary_position, stars)
+  select v_racha, x, case when x = v_owner then 'OWNER' else 'PLAYER' end::public.member_role, 'OUTFIELD', 'ANY', 3
+  from unnest(v_ids) x;
+  v_event := pg_temp.make_proof_event(v_racha, v_day, time '19:00', 'Quadra Vaga', p_spot_limit => 7::smallint);
+  insert into public.event_guest (event_id, display_name, plays_as, primary_position, stars)
+  select v_event, 'Avulso ' || chr(64 + i), 'OUTFIELD', 'ANY', 3 from generate_series(1, 4) i;
+
+  perform set_config('request.jwt.claim.sub', v_owner::text, true);
+  perform public.set_monthly_pass(v_racha, v_monthly, private.event_civil_year_month(v_day, time '19:00'), true);
+  foreach v_id in array v_ids[1:5] loop
+    perform public.set_attendance_for_member(v_event, v_id, 'confirmed');
+  end loop;
+  update public.event_attendance set waitlisted_at = now() - interval '2 minutes'
+  where event_id = v_event and profile_id = v_wait;
+  perform public.set_attendance_attended(v_event, v_paid, null, true);
+  perform public.set_attendance_attended(v_event, v_monthly, null, true);
+  perform public.set_attendance_paid(v_event, v_paid, null, true);
+  update public.event_attendance set today_position = 'FORWARD' where event_id = v_event and profile_id = v_paid;
+
+  select jsonb_build_object(
+    'presenca', (select jsonb_agg(to_jsonb(a) order by a.profile_id) from public.event_attendance a where a.event_id = v_event),
+    'pagamento', (select jsonb_agg(to_jsonb(f) order by f.profile_id) from public.event_payment_fact f where f.event_id = v_event)
+  ) into v_before;
+  if (select count(*) from public.event_attendance where event_id = v_event and status = 'confirmed') <> 3
+     or (select count(*) from public.event_attendance where event_id = v_event and arrived_at is not null) <> 2
+     or not exists (select 1 from public.event_payment_fact where event_id = v_event and profile_id = v_paid and paid_marked_at is not null)
+     or not exists (select 1 from public.event_payment_fact where event_id = v_event and profile_id = v_monthly and monthly_coverage_month is not null) then
+    raise exception 'reconfirm_setup';
+  end if;
+
+  -- com os 4 Avulsos, 7 = cheio e 6 = acima do Limite
+  foreach v_limit in array array[7, 6]::smallint[] loop
+    update public.event set spot_limit = v_limit where id = v_event;
+    foreach v_way in array array['confirm_attendance', 'set_attendance_for_member'] loop
+      foreach v_id in array array[v_paid, v_monthly, v_wait] loop
+        if v_way = 'confirm_attendance' then
+          perform set_config('request.jwt.claim.sub', v_id::text, true);
+          perform public.confirm_attendance(v_event);
+        else
+          perform set_config('request.jwt.claim.sub', v_owner::text, true);
+          perform public.set_attendance_for_member(v_event, v_id, 'confirmed');
+        end if;
+        select jsonb_build_object(
+          'presenca', (select jsonb_agg(to_jsonb(a) order by a.profile_id) from public.event_attendance a where a.event_id = v_event),
+          'pagamento', (select jsonb_agg(to_jsonb(f) order by f.profile_id) from public.event_payment_fact f where f.event_id = v_event)
+        ) into v_after;
+        if v_after is distinct from v_before then
+          raise exception 'reconfirm_changed_event: % limite % pessoa %', v_way, v_limit, array_position(v_ids, v_id);
+        end if;
+      end loop;
+    end loop;
+  end loop;
+
+  -- sem resposta e quem cancelou continuam indo para a fila
+  update public.event set spot_limit = 7 where id = v_event;
+  perform set_config('request.jwt.claim.sub', v_new::text, true);
+  perform public.confirm_attendance(v_event);
+  perform set_config('request.jwt.claim.sub', v_paid::text, true);
+  perform public.cancel_attendance(v_event);
+  perform public.confirm_attendance(v_event);
+  if (select array_agg(array_position(v_ids, a.profile_id) order by array_position(v_ids, a.profile_id))
+      from public.event_attendance a where a.event_id = v_event and a.status = 'waitlisted') is distinct from array[2, 5, 6] then
+    raise exception 'reconfirm_waitlist_rule_changed';
+  end if;
+
+  -- com vaga aberta, confirmar de novo ainda chama a fila
+  update public.event set spot_limit = 10 where id = v_event;
+  perform set_config('request.jwt.claim.sub', v_monthly::text, true);
+  perform public.confirm_attendance(v_event);
+  if exists (select 1 from public.event_attendance where event_id = v_event and status <> 'confirmed') then
+    raise exception 'reconfirm_did_not_promote';
+  end if;
+  raise notice 'PASS: confirmar de novo mantém a vaga, o veio, a chegada, o pagamento e a posição de hoje';
+end $$;
+
 rollback;

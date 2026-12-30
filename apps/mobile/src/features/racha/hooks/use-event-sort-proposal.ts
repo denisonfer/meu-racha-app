@@ -1,12 +1,13 @@
+import type { TSortProposal } from "@meu-racha/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rachaApi } from "../racha-api";
-import { eventAttendanceKey } from "./use-event-attendance";
+import type { TTodayChoiceInput } from "../utils/today-position";
+import { waitForAttendedChecks } from "../utils/attended-checks";
+import { eventSortProposalKey } from "./event-sort-proposal-key";
+import { attendanceCheckKey, eventAttendanceKey } from "./use-event-attendance";
 import { eventSortKey } from "./use-event-sort";
 import { myRachasKey } from "./use-my-rachas";
 import { openEventsKey } from "./use-open-events";
-
-export const eventSortProposalKey = (rachaId: string, eventId: string) =>
-  ["racha", rachaId, "event", eventId, "sort-proposal"] as const;
 
 /** Rascunho do Sorteio; o banco só o entrega ao Condutor, então só ele liga a query. */
 export function useEventSortProposal(
@@ -22,19 +23,47 @@ export function useEventSortProposal(
 }
 
 /**
- * Sortear/re-sortear, trocar pessoas de Time e confirmar. A proposta e os Times só
+ * Sortear, trocar pessoas de Time e confirmar. A proposta e os Times só
  * mudam na tela com a resposta do banco; erro não deixa confirmação otimista.
  */
 export function useEventSortDraft(rachaId: string, eventId: string) {
   const queryClient = useQueryClient();
   const proposalKey = eventSortProposalKey(rachaId, eventId);
 
+  // aqui, e não na tela, para a folha de aviso também esperar o "veio"
+  const waitForChecks = () =>
+    waitForAttendedChecks(queryClient, attendanceCheckKey(rachaId, eventId));
+
+  // uma leitura que começou antes chegaria depois com o rascunho velho
+  const saveProposal = async (proposal: TSortProposal) => {
+    await queryClient.cancelQueries({ queryKey: proposalKey });
+    queryClient.setQueryData(proposalKey, proposal);
+  };
+
   const prepare = useMutation({
-    mutationFn: () => rachaApi.prepareEventSort(eventId),
-    onSuccess: (proposal) => queryClient.setQueryData(proposalKey, proposal),
+    mutationFn: async () => {
+      await waitForChecks();
+      return rachaApi.prepareEventSort(eventId);
+    },
+    onSuccess: saveProposal,
     // o erro mais comum (elenco mudou) deixa o rascunho antigo inválido
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: proposalKey });
+    },
+  });
+
+  const start = useMutation({
+    mutationFn: async () => {
+      await waitForChecks();
+      return rachaApi.startEventSort(eventId);
+    },
+    onSuccess: async (proposal) => {
+      await saveProposal(proposal);
+      // o rascunho só abre com o Condutor novo na agenda
+      await queryClient.refetchQueries({
+        queryKey: openEventsKey(rachaId),
+        exact: true,
+      });
     },
   });
 
@@ -50,7 +79,7 @@ export function useEventSortDraft(rachaId: string, eventId: string) {
         vars.goalkeeperA,
         vars.goalkeeperB
       ),
-    onSuccess: (proposal) => queryClient.setQueryData(proposalKey, proposal),
+    onSuccess: saveProposal,
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: proposalKey });
     },
@@ -64,7 +93,36 @@ export function useEventSortDraft(rachaId: string, eventId: string) {
         vars.personA,
         vars.personB
       ),
-    onSuccess: (proposal) => queryClient.setQueryData(proposalKey, proposal),
+    onSuccess: saveProposal,
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: proposalKey });
+    },
+  });
+
+  const applyToday = useMutation({
+    mutationFn: async (vars: {
+      version: number;
+      choices: TTodayChoiceInput[];
+    }) => {
+      await waitForChecks();
+      return rachaApi.applyEventTodayPositions(
+        eventId,
+        vars.version,
+        vars.choices
+      );
+    },
+    onSuccess: saveProposal,
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: proposalKey });
+    },
+  });
+
+  const clearToday = useMutation({
+    mutationFn: async (personId: string) => {
+      await waitForChecks();
+      return rachaApi.clearEventTodayPosition(eventId, personId);
+    },
+    onSuccess: saveProposal,
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: proposalKey });
     },
@@ -97,8 +155,11 @@ export function useEventSortDraft(rachaId: string, eventId: string) {
 
   return {
     prepareEventSort: prepare.mutateAsync,
+    startEventSort: start.mutateAsync,
     swapEventSortGoalkeepers: swapGoalkeepers.mutateAsync,
     swapEventSortPlayers: swapPlayers.mutateAsync,
+    applyTodayPositions: applyToday.mutateAsync,
+    clearTodayPosition: clearToday.mutateAsync,
     confirmEventSort: confirm.mutateAsync,
   };
 }

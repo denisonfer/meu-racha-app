@@ -23,6 +23,7 @@ export const MatchGoalkeeperScreen = () => {
       isBusy={isBusy}
     >
       <ScrollView
+        nestedScrollEnabled
         style={styles.list}
         contentContainerStyle={styles.listContent}
       >

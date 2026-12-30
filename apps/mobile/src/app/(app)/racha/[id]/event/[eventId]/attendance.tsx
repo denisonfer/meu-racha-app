@@ -1,5 +1,3 @@
-import { AttendanceScreen } from "@/features/racha";
+import { EventDayScreen } from "@/features/racha";
 
-export default function Attendance() {
-  return <AttendanceScreen />;
-}
+export default EventDayScreen;

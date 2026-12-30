@@ -68,6 +68,7 @@ import {
 } from "./racha-types";
 import type { TPositionValues } from "./utils/position-schema";
 import { attendancePaymentNote } from "./utils/racha-messages";
+import type { TTodayChoiceInput } from "./utils/today-position";
 import { reminderHoursFromDb, reminderHoursToDb } from "./utils/reminder-hours";
 
 // raise exception chega na message, não no code
@@ -107,6 +108,7 @@ const RAISE_EXCEPTION_CODES = [
   "no_proposal",
   "roster_changed",
   "proposal_outdated",
+  "invalid_today_position",
   "goalkeeper_not_found",
   "player_not_found",
   "same_team",
@@ -1062,6 +1064,9 @@ async function listEventAttendance(eventId: string): Promise<TAttendanceList> {
       primaryPosition: row.primary_position ?? null,
       secondaryPosition: row.secondary_position ?? null,
       primaryLayer: toPositionLayer(row.primary_layer),
+      // o tipo gerado diz que não são nulas; sem posição de hoje vem null
+      todayPosition: row.today_position ?? null,
+      todayLayer: toPositionLayer(row.today_layer),
       role: row.role ?? null,
       stars: row.stars ?? null,
       isSuperStar: row.is_super_star,
@@ -1306,6 +1311,15 @@ async function prepareEventSort(eventId: string): Promise<TSortProposal> {
   return parseSortProposal(data, toPhotoUrl);
 }
 
+/** Assume a condução e sorteia de uma vez; se o Sorteio falhar, ninguém assume. */
+async function startEventSort(eventId: string): Promise<TSortProposal> {
+  const { data, error, status } = await supabase.rpc("start_event_sort", {
+    p_event_id: eventId,
+  });
+  if (error) throw toCodedError(error, status);
+  return parseSortProposal(data, toPhotoUrl);
+}
+
 async function swapEventSortGoalkeepers(
   eventId: string,
   version: number,
@@ -1382,6 +1396,41 @@ async function swapEventSortGoalkeepersConfirmed(input: {
   );
   if (error) throw toCodedError(error, status);
   return parsePublishedSort(data, toPhotoUrl);
+}
+
+/** Grava as posições de hoje e sorteia uma vez, com a mesma gente em cada lado. */
+async function applyEventTodayPositions(
+  eventId: string,
+  version: number,
+  choices: TTodayChoiceInput[]
+): Promise<TSortProposal> {
+  const { data, error, status } = await supabase.rpc(
+    "apply_event_today_positions",
+    {
+      p_event_id: eventId,
+      p_version: version,
+      p_choices: choices.map(({ personId, position, detail }) => ({
+        person_id: personId,
+        position,
+        detail,
+      })),
+    }
+  );
+  if (error) throw toCodedError(error, status);
+  return parseSortProposal(data, toPhotoUrl);
+}
+
+/** Apaga a posição de hoje; só sorteia se o rascunho ainda vale e a pessoa está nele. */
+async function clearEventTodayPosition(
+  eventId: string,
+  personId: string
+): Promise<TSortProposal> {
+  const { data, error, status } = await supabase.rpc(
+    "clear_event_today_position",
+    { p_event_id: eventId, p_person_id: personId }
+  );
+  if (error) throw toCodedError(error, status);
+  return parseSortProposal(data, toPhotoUrl);
 }
 
 async function confirmEventSort(
@@ -1896,10 +1945,13 @@ export const rachaApi = {
   removeGuest,
   setMonthlyPass,
   prepareEventSort,
+  startEventSort,
   swapEventSortGoalkeepers,
   swapEventSortPlayers,
   swapEventSortPlayersConfirmed,
   swapEventSortGoalkeepersConfirmed,
+  applyEventTodayPositions,
+  clearEventTodayPosition,
   confirmEventSort,
   getEventSortProposal,
   getEventSort,

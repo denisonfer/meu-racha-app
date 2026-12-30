@@ -2,7 +2,9 @@ import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Checkbox, Icon, PlayerCardMini, Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
+import { useIsLargeText } from "../hooks/use-is-large-text";
 import { sameRowProps } from "../utils/attendance-row-equal";
+import { TODAY_UNDO } from "../utils/racha-messages";
 
 export type TAttendanceRowAction = {
   label: string;
@@ -19,6 +21,8 @@ type TAttendanceRowProps = {
   /** Chip visual Mensalista/Avulso — semântica distinta de RoleChip. */
   chip: "monthly" | "guest" | null;
   positionText: string;
+  /** “Volante só hoje” ou “Mantido na posição”, em destaque. */
+  isToday: boolean;
   paymentNote: string | null;
   queuePosition: number | null;
   stars: number | null;
@@ -54,6 +58,7 @@ const AttendanceRowView = ({
   overall,
   chip,
   positionText,
+  isToday,
   paymentNote,
   queuePosition,
   stars,
@@ -77,8 +82,11 @@ const AttendanceRowView = ({
   actions,
   accessibilityLabel,
 }: TAttendanceRowProps) => {
+  const isLargeText = useIsLargeText();
   const isQueue = queuePosition != null;
   const hasActions = (actions?.length ?? 0) > 0;
+  // “Cancelar presença” age na hora: ao lado dela, “Desfazer” pede folga
+  const hasUndo = actions?.some((action) => action.label === TODAY_UNDO);
 
   const cardOrQueue = isQueue ? (
     <Text
@@ -99,7 +107,7 @@ const AttendanceRowView = ({
   const identity = (
     <View style={styles.info}>
       <View style={styles.nameRow}>
-        <Text style={styles.name} numberOfLines={1}>
+        <Text style={styles.name} numberOfLines={isLargeText ? 2 : 1}>
           {name}
         </Text>
         {chip === "monthly" ? (
@@ -141,9 +149,9 @@ const AttendanceRowView = ({
       </View>
       <Text
         preset="small"
-        color="muted"
+        color={isToday ? "action" : "muted"}
         style={styles.position}
-        numberOfLines={1}
+        numberOfLines={isLargeText ? 2 : 1}
       >
         {positionText}
       </Text>
@@ -182,41 +190,46 @@ const AttendanceRowView = ({
     </View>
   );
 
+  // em texto grande o cabeçalho das colunas some: cada check leva o seu rótulo
+  const slot = isLargeText ? undefined : styles.checkSlot;
+  const checks = showChecks ? (
+    <View style={isLargeText ? styles.checksBelow : styles.checks}>
+      <View style={slot}>
+        <Checkbox
+          label={isLargeText ? "Veio" : null}
+          accessibilityLabel="Veio"
+          isChecked={didAttend}
+          onChange={(value) => onDidAttendChange(rowKey, value)}
+          isDisabled={isAttendedDisabled || isChecksBusy}
+        />
+      </View>
+      {showPaid ? (
+        <View style={slot}>
+          <Checkbox
+            label={isLargeText ? "Pago" : null}
+            accessibilityLabel={
+              isPaidLocked ? (paidLockedLabel ?? "Pagou") : "Pagou"
+            }
+            isChecked={isPaid}
+            onChange={(value) => onPaidChange(rowKey, value)}
+            isDisabled={isPaidDisabled || isPaidLocked || isChecksBusy}
+          />
+        </View>
+      ) : hasPaidColumn ? (
+        <View style={slot} />
+      ) : null}
+    </View>
+  ) : null;
+
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
         {identityPress}
-        {showChecks ? (
-          <View style={styles.checks}>
-            <View style={styles.checkSlot}>
-              <Checkbox
-                label={null}
-                accessibilityLabel="Veio"
-                isChecked={didAttend}
-                onChange={(value) => onDidAttendChange(rowKey, value)}
-                isDisabled={isAttendedDisabled || isChecksBusy}
-              />
-            </View>
-            {showPaid ? (
-              <View style={styles.checkSlot}>
-                <Checkbox
-                  label={null}
-                  accessibilityLabel={
-                    isPaidLocked ? (paidLockedLabel ?? "Pagou") : "Pagou"
-                  }
-                  isChecked={isPaid}
-                  onChange={(value) => onPaidChange(rowKey, value)}
-                  isDisabled={isPaidDisabled || isPaidLocked || isChecksBusy}
-                />
-              </View>
-            ) : hasPaidColumn ? (
-              <View style={styles.checkSlot} />
-            ) : null}
-          </View>
-        ) : null}
+        {isLargeText ? null : checks}
       </View>
+      {isLargeText ? checks : null}
       {hasActions ? (
-        <View style={styles.inlineActions}>
+        <View style={[styles.inlineActions, hasUndo && styles.actionsWithUndo]}>
           {actions!.map((action) => (
             <Pressable
               key={action.label}
@@ -225,7 +238,8 @@ const AttendanceRowView = ({
               accessibilityRole="button"
               accessibilityLabel={action.accessibilityLabel ?? action.label}
               accessibilityState={{ disabled: isChecksBusy }}
-              hitSlop={8}
+              hitSlop={hasUndo ? { left: 8, right: 8 } : 8}
+              style={hasUndo && styles.tallAction}
             >
               <Text
                 preset="small"
@@ -328,9 +342,12 @@ const styles = StyleSheet.create({
   inlineActions: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 12,
+    // duas áreas de toque de 8 cabem aqui sem se sobrepor
+    gap: 16,
     paddingLeft: 53,
   },
+  actionsWithUndo: { columnGap: 24, rowGap: 0 },
+  tallAction: { minHeight: theme.minTouch, justifyContent: "center" },
   actionLabel: { fontFamily: "Manrope-Bold" },
   actionBusy: { opacity: 0.5 },
   chip: {
@@ -352,6 +369,12 @@ const styles = StyleSheet.create({
     color: theme.colors.action,
   },
   checks: { flexDirection: "row", gap: 8, flexShrink: 0 },
+  checksBelow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 20,
+    paddingLeft: 53,
+  },
   checkSlot: {
     width: 43,
     alignItems: "center",

@@ -311,3 +311,75 @@ describe("parsePublishedSort", () => {
     expect(() => parsePublishedSort(rest, photo)).toThrow(SORT_PAYLOAD_INVALID);
   });
 });
+
+describe("posição de hoje", () => {
+  const TODAY = {
+    today_choices: [
+      {
+        person_id: "1ccd024a-0826-4643-a985-42d6cb7cfdb5",
+        position: "MIDFIELDER",
+        layer: "MIDFIELDER",
+        is_primary: false,
+      },
+    ],
+    leftover_edited: true,
+    has_complete_swap: true,
+  };
+
+  test("as escolhas vêm em none, stale e ready", () => {
+    for (const json of [PROPOSAL_NONE, PROPOSAL_STALE, PROPOSAL_READY]) {
+      const proposal = parseSortProposal({ ...json, ...TODAY }, photo);
+      expect(proposal).toMatchObject({
+        todayChoices: [
+          {
+            personId: "1ccd024a-0826-4643-a985-42d6cb7cfdb5",
+            position: "MIDFIELDER",
+            layer: "MIDFIELDER",
+            isPrimary: false,
+          },
+        ],
+        leftoverEdited: true,
+        hasCompleteSwap: true,
+      });
+      // sem os campos, nada escolhido nem trocado
+      expect(parseSortProposal(json, photo)).toMatchObject({
+        todayChoices: [],
+        leftoverEdited: false,
+        hasCompleteSwap: false,
+      });
+    }
+  });
+
+  test("a posição usada vem por jogador, nula quando não há", () => {
+    const [first, ...others] = PROPOSAL_READY.teams;
+    const [player, ...rest] = first!.players;
+    const teams = [
+      {
+        ...first,
+        players: [
+          {
+            ...player,
+            primary_layer: "DEFENDER",
+            secondary_layer: "MIDFIELDER",
+            today_position: "MIDFIELDER",
+            today_layer: "MIDFIELDER",
+          },
+          ...rest,
+        ],
+      },
+      ...others,
+    ];
+    const proposal = parseSortProposal({ ...PROPOSAL_READY, teams }, photo);
+    if (proposal.state !== "ready") throw new Error("esperava ready");
+    expect(proposal.teams[0]?.players[0]).toMatchObject({
+      secondaryLayer: "MIDFIELDER",
+      todayPosition: "MIDFIELDER",
+      todayLayer: "MIDFIELDER",
+    });
+    expect(proposal.teams[0]?.players[1]).toMatchObject({
+      secondaryLayer: null,
+      todayPosition: null,
+      todayLayer: null,
+    });
+  });
+});

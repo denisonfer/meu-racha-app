@@ -3,7 +3,7 @@ import type { TReceiptReason } from "../racha-types";
 import {
   bolinhasChooseAfter,
   sortBalanceConfirmed,
-  sortRerunText,
+  rerunSortText,
   SWAP_MATCH_STARTED,
   swapCountLabel,
   swapDoneToast,
@@ -54,7 +54,6 @@ import {
   positionDetailPendingMessage,
   resenhaSummary,
   seasonHomeMine,
-  sortAttendanceSummary,
   sortErrorMessage,
   sortFailureMessage,
   sortMissingLinePlayers,
@@ -160,8 +159,7 @@ describe("posição pendente", () => {
 });
 
 describe("S1 do Sorteio", () => {
-  test("resumo e bloqueio falam de quem veio", () => {
-    expect(sortAttendanceSummary(11, 6)).toBe("11 confirmaram · 6 vieram");
+  test("o bloqueio fala de quem veio", () => {
     expect(sortMissingLinePlayers(2)).toContain("que vieram");
   });
 });
@@ -469,9 +467,11 @@ describe("troca manual", () => {
       "1 troca",
       "2 trocas",
     ]);
-    expect(sortRerunText(1)).toBe("Re-sortear desfaz a troca que você fez.");
-    expect(sortRerunText(2)).toBe(
-      "Re-sortear desfaz as 2 trocas que você fez."
+    expect(rerunSortText(1, false)).toBe(
+      "Sortear de novo desfaz a troca que você fez."
+    );
+    expect(rerunSortText(2, false)).toBe(
+      "Sortear de novo desfaz as 2 trocas que você fez."
     );
     expect(sortBalanceConfirmed(0)).toBe("Equilíbrio do Sorteio confirmado");
     expect(sortBalanceConfirmed(1)).toBe(

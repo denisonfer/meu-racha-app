@@ -18,6 +18,7 @@ import type {
   TSortProposal,
   TSortSuperWarning,
   TSortTeam,
+  TSortTodayChoice,
   TSortViewer,
   TSortWaitingPlayer,
   TSortWaitingReason,
@@ -142,6 +143,9 @@ function player(value: unknown, photo: TPhotoResolver): TSortPlayer {
     primaryPosition: position(raw.primary_position),
     secondaryPosition: position(raw.secondary_position),
     primaryLayer: layer(raw.primary_layer),
+    secondaryLayer: layer(raw.secondary_layer),
+    todayPosition: position(raw.today_position),
+    todayLayer: layer(raw.today_layer),
     enteredAt: str(raw.entered_at),
   };
 }
@@ -241,6 +245,16 @@ function movedPerson(value: unknown, photo: TPhotoResolver): TSortMovedPerson {
 // banco sem as migrations da troca não manda o campo: nenhuma troca
 const swapCount = (value: unknown) => (value == null ? 0 : num(value));
 
+function todayChoice(value: unknown): TSortTodayChoice {
+  const raw = obj(value);
+  return {
+    personId: str(raw.person_id),
+    position: oneOf(raw.position, POSITIONS),
+    layer: oneOf(raw.layer, POSITION_LAYERS),
+    isPrimary: bool(raw.is_primary),
+  };
+}
+
 function lastSwap(value: unknown, photo: TPhotoResolver): TLastSwap | null {
   if (value == null) return null;
   const raw = obj(value);
@@ -301,6 +315,10 @@ export function parseSortProposal(
     confirmedCount: num(raw.confirmed_count),
     notAttendedCount: num(raw.not_attended_count),
     swapCount: swapCount(raw.swap_count),
+    todayChoices: list(raw.today_choices ?? []).map(todayChoice),
+    // em none o banco não manda os dois
+    leftoverEdited: bool(raw.leftover_edited ?? false),
+    hasCompleteSwap: bool(raw.has_complete_swap ?? false),
   };
   const state = oneOf(raw.state, ["none", "stale", "ready"] as const);
   if (state !== "ready") return { ...counts, state };

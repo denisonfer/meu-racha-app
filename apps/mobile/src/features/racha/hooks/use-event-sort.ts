@@ -10,10 +10,15 @@ export const eventSortKey = (rachaId: string, eventId: string) =>
   ["racha", rachaId, "event", eventId, "sort"] as const;
 
 /** Times publicados: o mesmo conteúdo para todo Membro; só o bloco viewer muda. */
-export function useEventSort(rachaId: string, eventId: string) {
+export function useEventSort(
+  rachaId: string,
+  eventId: string,
+  { refetchOnMount }: { refetchOnMount?: "always" } = {}
+) {
   return useQuery({
     queryKey: eventSortKey(rachaId, eventId),
     queryFn: () => rachaApi.getEventSort(eventId),
+    refetchOnMount,
   });
 }
 
