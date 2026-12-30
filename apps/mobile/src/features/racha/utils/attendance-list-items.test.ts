@@ -10,6 +10,7 @@ const group = (key: string, ...keys: string[]) => ({
   key,
   label: key,
   isPending: false,
+  note: null,
   rows: rows(...keys),
 });
 
@@ -43,6 +44,19 @@ describe("buildAttendanceListItems", () => {
       ["confirmed:A:a2", 0],
     ]);
     expect(tail).toBe(8);
+  });
+
+  test("título com sobra ou falta aparece mesmo sem linhas", () => {
+    const { items } = buildAttendanceListItems({
+      ...empty,
+      confirmedGroups: [{ ...group("A"), note: "falta 2" }, group("B", "b1")],
+      showConfirmedGroupTitles: true,
+    });
+    expect(items).toMatchObject([
+      { type: "groupTitle", text: "A · 0", note: "falta 2" },
+      { type: "groupTitle", text: "B · 1", note: null },
+      { type: "row" },
+    ]);
   });
 
   test("Admin: colHead, título e grupo seguinte somam as margens", () => {

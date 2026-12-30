@@ -154,7 +154,9 @@ export function useRachasScreen() {
               onOpenSort:
                 event.status === "active" && event.sortConfirmed
                   ? () =>
-                      router.push(`/racha/${racha.id}/event/${event.id}/sort`)
+                      router.push(
+                        `/racha/${racha.id}/event/${event.id}/attendance?tab=times`
+                      )
                   : null,
               onOpenMatch:
                 event.status === "active" && event.sortConfirmed

@@ -13,7 +13,11 @@ export const MatchQueueScreen = () => {
 
   return (
     <BottomSheet title={MATCH_QUEUE_SHEET_TITLE}>
-      <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        nestedScrollEnabled
+        style={styles.list}
+        showsVerticalScrollIndicator={false}
+      >
         {teams.length === 0 ? (
           <Text color="muted">{MATCH_QUEUE_EMPTY}</Text>
         ) : null}

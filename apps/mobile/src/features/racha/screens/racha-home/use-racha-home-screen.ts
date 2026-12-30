@@ -12,15 +12,11 @@ import {
   type TSeasonList,
   type TSeasonRankingMember,
 } from "@meu-racha/domain";
-import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
 import { useSession } from "@/features/auth";
-import { useToast } from "@/ui/components";
-import { useAssumeEventConduction } from "../../hooks/use-assume-event-conduction";
 import { useEventAttendance } from "../../hooks/use-event-attendance";
 import { useLeaveOnNoAccess } from "../../hooks/use-leave-on-no-access";
-import { openEventsKey, useOpenEvents } from "../../hooks/use-open-events";
+import { useOpenEvents } from "../../hooks/use-open-events";
 import { useRacha } from "../../hooks/use-racha";
 import { useRachaLastResenha } from "../../hooks/use-racha-last-resenha";
 import { useSeasonRanking } from "../../hooks/use-season-ranking";
@@ -31,7 +27,6 @@ import {
   pendingWord,
 } from "../../utils/racha-labels";
 import {
-  ACTION_FAILED,
   conductorName,
   POSITION_DETAIL_COMPLETE,
   POSITION_DETAIL_SELF_TITLE,
@@ -85,10 +80,6 @@ export function useRachaHomeScreen() {
   const lastResenhaQuery = useRachaLastResenha(id);
   const rankingQuery = useSeasonRanking(id);
   const { session } = useSession();
-  const queryClient = useQueryClient();
-  const { assumeEventConduction } = useAssumeEventConduction(id);
-  const showToast = useToast();
-  const [isPreparingSort, setIsPreparingSort] = useState(false);
   const isNoAccess = useLeaveOnNoAccess(error, fetchStatus, id);
 
   const userId = session?.userId ?? null;
@@ -162,37 +153,11 @@ export function useRachaHomeScreen() {
   };
 
   const openSort = (eventId: string) => {
-    router.push(`/racha/${id}/event/${eventId}/sort`);
+    router.push(`/racha/${id}/event/${eventId}/attendance?tab=times`);
   };
 
   const openMatch = (eventId: string) => {
     router.push(`/racha/${id}/event/${eventId}/match`);
-  };
-
-  // Preparar o Sorteio é assumir a condução: outro Condutor pede confirmação antes
-  const prepareSort = async (event: TOpenEvent) => {
-    if (isPreparingSort) return;
-    if (event.conductorId && event.conductorId !== userId) {
-      openAssume(event.id);
-      return;
-    }
-    if (event.conductorId === null) {
-      setIsPreparingSort(true);
-      try {
-        await assumeEventConduction(event.id);
-        // a tela do Sorteio abre com o Condutor já gravado; erro aqui não barra a navegação
-        await queryClient.refetchQueries({
-          queryKey: openEventsKey(id),
-          exact: true,
-        });
-      } catch {
-        showToast(ACTION_FAILED, "danger");
-        return;
-      } finally {
-        setIsPreparingSort(false);
-      }
-    }
-    openSort(event.id);
   };
 
   const actionsFor = (event: TOpenEvent): TEventCardAction[] => {
@@ -208,11 +173,7 @@ export function useRachaHomeScreen() {
     if (racha.role === "PLAYER") return viewActions;
     if (event.status === "upcoming") {
       return [
-        {
-          kind: "prepareSort",
-          isLoading: isPreparingSort,
-          onPress: () => void prepareSort(event),
-        },
+        { kind: "prepareSort", onPress: () => openSort(event.id) },
         { kind: "edit", onPress: () => openEdit(event.id) },
         { kind: "cancel", onPress: () => openCancel(event.id) },
       ];

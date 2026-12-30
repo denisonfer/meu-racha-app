@@ -1,4 +1,5 @@
 import {
+  asksPositionDetail,
   MATCH_DURATION_MAX,
   MATCH_DURATION_MIN,
   YELLOW_OUT_MAX,
@@ -7,7 +8,9 @@ import {
   MIN_AGE_MIN,
   nameMatches,
   namesLine,
+  POSITION_DETAIL_LABELS,
   RACHA_NAME_MIN,
+  type TPositionLayer,
   visibleScorers,
 } from "@meu-racha/domain";
 import type { TReceiptReason } from "../racha-types";
@@ -353,7 +356,6 @@ export const POSITION_APPROVE_MISSING =
 export const POSITION_DETAIL_SECTION = "Posição neste Racha";
 export const POSITION_DETAIL_COMPLETE = "Completar";
 export const POSITION_DETAIL_SELF_TITLE = "Complete sua posição.";
-export const POSITION_DETAIL_PENDING_GROUP = "Posição pendente";
 export const POSITION_DETAIL_PRESENCE_TEXT =
   "O Sorteio não sai enquanto quem veio estiver pendente.";
 export const positionDetailSelfText = (outfieldPerTeam: number) =>
@@ -363,8 +365,6 @@ export const positionDetailPendingTitle = (count: number) =>
   count === 1
     ? "1 jogador sem subdivisão."
     : `${count} jogadores sem subdivisão.`;
-export const POSITION_DETAIL_SORT_TEXT =
-  "Eles vieram e precisam completar a posição antes do Sorteio.";
 export const positionDetailMemberPending = (name: string) =>
   `Sem a subdivisão, ${name} não entra no Sorteio quando vier.`;
 /** Erro junto ao seletor: as opções da zona, "A, B ou C". */
@@ -433,6 +433,8 @@ export function sortErrorMessage(code: string): string {
       return POSITION_DETAIL_MISMATCH;
     case "position_detail_pending":
       return positionDetailPendingMessage([]);
+    case "invalid_today_position":
+      return TODAY_FAILED;
     default:
       return ACTION_FAILED;
   }
@@ -449,39 +451,21 @@ export function pendingNamesOf(error: unknown): string[] {
 }
 
 // --- Telas do Sorteio ---
-export const SORT_TITLE = "Sorteio";
 export const SORT_TEAMS_TITLE = "Times";
 export const SORT_PREPARE = "Preparar sorteio";
 export const SORT_RUN = "Sortear times";
-export const SORT_RERUN = "Re-sortear";
+export const SORT_RERUN = "Sortear de novo";
 export const SORT_CONFIRM_TEAMS = "Confirmar times";
 export const SORT_VIEW_TEAMS = "Ver times";
 export const SORT_TEAMS_DEFINED = "Times definidos";
 export const SORT_NOT_PUBLISHED = "Ainda não publicado";
-export const SORT_CONFIRMED_TITLE = "Sorteio confirmado";
-export const SORT_PROPOSAL_TITLE = "Times sorteados";
-export const SORT_PROPOSAL_SUBTITLE = "Confira o resultado antes de confirmar.";
-export const SORT_PREPARE_HERO_TITLE = "Elenco de hoje";
-export const SORT_PREPARE_HERO_TEXT =
-  "O Sorteio considera só quem veio. Confira a Presença antes de formar os Times.";
-export const SORT_MARK_ATTENDED_HINT =
-  "Marque quem veio na lista de Presença antes de sortear.";
-export const sortAttendanceSummary = (confirmed: number, attended: number) =>
-  `${confirmed} confirmaram · ${attended} vieram`;
-export const SORT_PREPARE_RULES_TITLE = "Como serão os Times";
-export const SORT_PREPARE_HINT =
-  "Quem ficar no Time incompleto será escolhido ao acaso uma vez para este elenco. Re-sortear só muda os Times completos.";
-export const SORT_VIEW_ATTENDANCE = "Ver lista";
-export const SORT_RULE_OUTFIELD = "Linha por Time";
-export const SORT_RULE_BALANCE = "Equilíbrio";
-export const SORT_BALANCE_STARS = "Estrelas";
-export const SORT_BALANCE_STARS_POSITION = "Estrelas + Posição";
 export const SORT_BALANCE_PROPOSAL = "Equilíbrio dos Times completos";
 export const SORT_BALANCE_CONFIRMED = "Equilíbrio do Sorteio confirmado";
-export const SORT_CONFIRM_NOTE = "Depois de confirmar, não dá para re-sortear.";
+export const SORT_CONFIRM_NOTE =
+  "Depois de confirmar, não dá para sortear de novo.";
 export const SORT_CONFIRM_SHEET_TITLE = "Publicar estes Times?";
 export const SORT_CONFIRM_SHEET_TEXT =
-  "Depois não será possível re-sortear. Todos os Membros passam a ver os Times.";
+  "Depois não será possível sortear de novo. Todos os Membros passam a ver os Times.";
 export const SORT_BACK = "Voltar";
 export const SORT_SUPER_WARNING_TITLE = "Super Estrelas no mesmo Time";
 export const SORT_GOALKEEPERS_TITLE = "Goleiros";
@@ -511,26 +495,234 @@ export const SORT_INCLUDE_GUEST = "Adicionar avulso";
 export const SORT_INCLUDE_BACK_TO_LIST = "Voltar à lista";
 export const SORT_ASSUME_UPCOMING_TITLE = "Assumir a preparação?";
 export const SORT_ASSUME_UPCOMING_STAY = "Continuar aqui";
-export const SORT_NOT_READY_TITLE = "Os times ainda não foram sorteados";
-export const SORT_NOT_READY_TEXT =
-  "Quando quem conduz confirmar o sorteio, os times aparecem aqui.";
 export const SORT_LOAD_FAILED_TITLE = "Não deu pra abrir o sorteio";
 export const SORT_LOAD_FAILED_TEXT = "Confira a internet e tente de novo.";
 export const SORT_RETRY = "Tentar de novo";
 export const SORT_LOADING = "Carregando o sorteio";
 export const SORT_LEFT_ATTENDANCE_NOTE =
-  "Os times já foram definidos. Para sair do jogo, use a tela de Times.";
+  "Os times já foram definidos. Para sair do jogo, use a aba Times.";
 
-export const sortConductingLine = (name: string) =>
-  `${name} está conduzindo o sorteio.`;
+// --- Tela Evento: Lista e Times ---
+export const EVENT_DAY_TITLE = "Evento";
+export const EVENT_DAY_TABS = "Lista ou Times";
+export const EVENT_DAY_TAB_LIST = "Lista";
+export const EVENT_DAY_WILL_CONDUCT =
+  "Ao sortear, você passa a conduzir este Evento.";
+export const EVENT_DAY_STALE =
+  "A lista mudou. Os Times sorteados não valem mais.";
+export const EVENT_DAY_STALE_TITLE = "A lista mudou.";
+export const EVENT_DAY_STALE_TEAMS =
+  "Estes Times são do Sorteio anterior e não valem mais.";
+export const EVENT_DAY_STALE_GONE =
+  "O Sorteio anterior não vale mais. Sorteie de novo para ver os Times.";
+export const SORT_OUTDATED = "Desatualizado";
+export const CONDUCTION_ASSUME = "Assumir condução";
+export const eventDayConducting = (name: string | null) =>
+  `${name ?? "Outra pessoa"} está conduzindo este Evento.`;
+export const eventDayAttendedCount = (
+  line: number,
+  goalkeepers: number,
+  notAttended: number
+) => {
+  const people =
+    goalkeepers > 0
+      ? `${line} na linha e ${goalkeepers} ${sortGoalkeeperCountLabel(goalkeepers)}`
+      : `${line} na linha`;
+  const missing =
+    notAttended === 0
+      ? ""
+      : ` ${notAttended} ${notAttended === 1 ? "confirmado" : "confirmados"} sem “veio”.`;
+  return `${people} vieram.${missing}`;
+};
+export const sortRuleText = (
+  outfieldPerTeam: number | null,
+  considerPosition: boolean
+) =>
+  [
+    outfieldPerTeam === null ? null : `${outfieldPerTeam} na linha por Time.`,
+    considerPosition
+      ? "Equilíbrio por Estrelas e Posição."
+      : "Equilíbrio por Estrelas.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+// --- Posição só de hoje ---
+export const TODAY_FAILED =
+  "Não deu para mudar a posição. Confira os Times e tente de novo.";
+export const TODAY_SORTED_AGAIN = "Times sorteados de novo.";
+export const TODAY_SWAP_HINT =
+  "Toque em um jogador para trocá-lo de Time ou mudar a posição de hoje.";
+export const TODAY_USE = "Usar e sortear de novo";
+export const TODAY_LEAVE = "Deixar assim";
+export const TODAY_OTHER = "Outra pessoa";
+export const TODAY_PICK = "Escolher";
+export const TODAY_NOBODY = "Ninguém tem como secundária";
+export const TODAY_CHOICES_TITLE = "Posições de hoje";
+export const TODAY_CHOICES_TEXT = "Valem só neste Evento.";
+export const TODAY_CHOICES_UNDO_TEXT = "Desfazer sorteia de novo.";
+export const TODAY_UNDO = "Desfazer";
+export const TODAY_KEPT = "Mantido na posição";
+export const TODAY_UNMARK = "Desmarcar";
+export const TODAY_CHANGE = "Mudar posição";
+export const TODAY_APPLY = "Aplicar e sortear de novo";
+export const TODAY_ONLY_HERE = "Vale só neste Evento.";
+export const TODAY_PRIMARY = "Principal";
+export const TODAY_SECONDARY = "Secundária";
+export const TODAY_NOW = "Posição agora";
+
+// de 3 a 7 na linha a posição é a zona; de 8 a 10, a subdivisão
+const LAYER_WORDS: Record<
+  TPositionLayer,
+  { one: string; many: string; where: string }
+> = {
+  CENTER_BACK: { one: "zagueiro", many: "zagueiros", where: "de zagueiro" },
+  LEFT_BACK: {
+    one: "lateral esquerdo",
+    many: "laterais esquerdos",
+    where: "de lateral esquerdo",
+  },
+  RIGHT_BACK: {
+    one: "lateral direito",
+    many: "laterais direitos",
+    where: "de lateral direito",
+  },
+  DEFENDER: { one: "na defesa", many: "na defesa", where: "na defesa" },
+  DEFENSIVE_MID: { one: "volante", many: "volantes", where: "de volante" },
+  ATTACKING_MID: { one: "meia", many: "meias", where: "de meia" },
+  MIDFIELDER: { one: "no meio", many: "no meio", where: "no meio" },
+  FORWARD: { one: "atacante", many: "atacantes", where: "de atacante" },
+  ANY: { one: "em todas", many: "em todas", where: "em todas" },
+};
+const ATTACK_ZONE = { one: "no ataque", many: "no ataque", where: "no ataque" };
+
+const layerWords = (layer: TPositionLayer, outfieldPerTeam: number) =>
+  layer === "FORWARD" && !asksPositionDetail(outfieldPerTeam)
+    ? ATTACK_ZONE
+    : LAYER_WORDS[layer];
+
+const layerCount = (
+  { layer, count }: { layer: TPositionLayer; count: number },
+  outfieldPerTeam: number
+) =>
+  `${count} ${layerWords(layer, outfieldPerTeam)[count === 1 ? "one" : "many"]}`;
+
+/** "Lateral Direito"; até 7 na linha, "Defesa", "Meio" e "Ataque". */
+export function todayLayerName(
+  layer: TPositionLayer,
+  outfieldPerTeam: number
+): string {
+  switch (layer) {
+    case "DEFENDER":
+      return "Defesa";
+    case "MIDFIELDER":
+      return "Meio";
+    case "FORWARD":
+      return asksPositionDetail(outfieldPerTeam) ? "Atacante" : "Ataque";
+    case "ANY":
+      return "Todas";
+    default:
+      return POSITION_DETAIL_LABELS[layer];
+  }
+}
+
+type TGapCounts = {
+  surplus: { layer: TPositionLayer; count: number }[];
+  missing: { layer: TPositionLayer; count: number }[];
+};
+const totalOf = (counts: { count: number }[]) =>
+  counts.reduce((total, item) => total + item.count, 0);
+
+export const todayMissingTitle = (
+  { missing }: TGapCounts,
+  teamCount: number,
+  outfieldPerTeam: number
+) => {
+  const [only] = missing;
+  return only && missing.length === 1
+    ? `${only.count === 1 ? "Falta" : "Faltam"} ${layerCount(only, outfieldPerTeam)} para ${teamCount} Times`
+    : `Faltam posições para ${teamCount} Times`;
+};
+export const todayMissingText = (
+  { surplus, missing }: TGapCounts,
+  outfieldPerTeam: number
+) => {
+  const list = (counts: TGapCounts["missing"]) =>
+    joinNames(counts.map((item) => layerCount(item, outfieldPerTeam)));
+  return [
+    // com uma posição só, o título já diz qual falta
+    missing.length > 1 ? `Faltam ${list(missing)}.` : null,
+    surplus.length > 0
+      ? `${totalOf(surplus) === 1 ? "Sobra" : "Sobram"} ${list(surplus)}.`
+      : null,
+    "A mudança vale só neste Evento.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+};
+export const todayOnlyText = (layer: TPositionLayer, outfieldPerTeam: number) =>
+  `${todayLayerName(layer, outfieldPerTeam)} só hoje`;
+export const todayMoveText = (
+  from: TPositionLayer | null,
+  to: TPositionLayer,
+  outfieldPerTeam: number
+) =>
+  from
+    ? `${todayLayerName(from, outfieldPerTeam)} → ${todayLayerName(to, outfieldPerTeam)}`
+    : todayLayerName(to, outfieldPerTeam);
+export const todayMoveA11y = (
+  from: TPositionLayer | null,
+  to: TPositionLayer,
+  outfieldPerTeam: number
+) => todayMoveText(from, to, outfieldPerTeam).replace(" → ", " para ");
+export const todayKeptText = (layer: TPositionLayer, outfieldPerTeam: number) =>
+  `Mantido em ${todayLayerName(layer, outfieldPerTeam)}`;
+export const todayWhoTitle = (layer: TPositionLayer, outfieldPerTeam: number) =>
+  `Quem joga ${layerWords(layer, outfieldPerTeam).where} hoje?`;
+export const todayPickLabel = (
+  layer: TPositionLayer,
+  outfieldPerTeam: number
+) => `Escolher quem joga ${layerWords(layer, outfieldPerTeam).where} hoje`;
+export const todayOtherLabel = (name: string) =>
+  `Escolher outra pessoa no lugar de ${name}`;
+export const todayUndoLabel = (name: string) =>
+  `Desfazer a posição de hoje de ${name}`;
+export const todayPositionTitle = (name: string) => `Posição de ${name} hoje`;
+export const TODAY_POSITION_TEXT = "Vale só neste Evento. O cadastro não muda.";
+export const todayChangeLabel = (name: string) =>
+  `Mudar a posição de hoje de ${name}`;
+export const todayMarked = (name: string) => `${name} marcado`;
+export const TODAY_MARKED_HINT = "Toque em alguém de outro Time para trocar.";
+export const todaySurplusNote = (count: number) => `sobra ${count}`;
+export const todayMissingNote = (count: number) => `falta ${count}`;
+/** Onde a pessoa joga agora e a outra posição que ela tem no cadastro. */
+export const todayCandidateText = (
+  player: {
+    primaryLayer: TPositionLayer | null;
+    secondaryLayer: TPositionLayer | null;
+    todayLayer: TPositionLayer | null;
+  },
+  outfieldPerTeam: number
+) => {
+  const name = (layer: TPositionLayer) =>
+    todayLayerName(layer, outfieldPerTeam);
+  const { primaryLayer, secondaryLayer, todayLayer } = player;
+  const now = todayLayer ?? primaryLayer;
+  const other =
+    primaryLayer && primaryLayer !== now
+      ? `principal ${name(primaryLayer)}`
+      : secondaryLayer && secondaryLayer !== now
+        ? `secundária ${name(secondaryLayer)}`
+        : null;
+  return [now ? name(now) : null, other].filter(Boolean).join(", ");
+};
+
 export const sortAssumeUpcomingText = (name: string) =>
   `${name} está conduzindo este evento. Quer assumir a preparação do Sorteio?`;
 export const sortMissingLinePlayers = (missing: number) =>
   missing === 1
     ? "Falta 1 jogador de linha que veio para sortear."
     : `Faltam ${missing} jogadores de linha que vieram para sortear.`;
-export const sortOutfieldPerTeam = (count: number) => `${count} jogadores`;
-export const sortLineCountLabel = "na linha";
 export const sortGoalkeeperCountLabel = (count: number) =>
   count === 1 ? "goleiro" : "goleiros";
 export const sortTeamTitle = (teamNumber: number) => `Time ${teamNumber}`;
@@ -1143,13 +1335,31 @@ export const SWAP_CONFIRM = "Confirmar troca";
 export const SWAP_MATCH_OPEN = "Termine a Partida para trocar jogadores.";
 export const SWAP_MATCH_STARTED = `Uma Partida começou. ${SWAP_MATCH_OPEN}`;
 export const SWAP_TEAMS_CHANGED = "Os Times mudaram. Escolha de novo.";
-export const SORT_RERUN_TITLE = "Re-sortear os Times?";
+export const SORT_RERUN_TITLE = "Sortear de novo?";
 export const swapCountLabel = (n: number) =>
   n === 1 ? "1 troca" : `${n} trocas`;
-export const sortRerunText = (n: number) =>
-  n === 1
-    ? "Re-sortear desfaz a troca que você fez."
-    : `Re-sortear desfaz as ${n} trocas que você fez.`;
+/** Sortear de novo por cima das trocas; mexer no Time incompleto conta à parte. */
+export const rerunSortText = (swaps: number, isLeftoverEdited: boolean) =>
+  isLeftoverEdited
+    ? "Sortear de novo desfaz as trocas que você fez, inclusive com o Time incompleto."
+    : swaps === 1
+      ? "Sortear de novo desfaz a troca que você fez."
+      : `Sortear de novo desfaz as ${swaps} trocas que você fez.`;
+/** Aplicar ou desfazer uma posição de hoje só perde as trocas entre completos. */
+export const todayRerunText = (
+  isSmallTeams: boolean,
+  isLeftoverEdited: boolean
+) =>
+  [
+    isSmallTeams
+      ? "As trocas entre os Times serão desfeitas."
+      : "As trocas entre os Times completos serão desfeitas.",
+    isLeftoverEdited
+      ? "Quem você passou para o Time incompleto continua nele."
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 export const sortBalanceConfirmed = (swaps: number) =>
   swaps === 0
     ? SORT_BALANCE_CONFIRMED

@@ -39,7 +39,7 @@ name: Login com o Dono da troca manual (DRAFT)
 - openLink: "${DRAFT_LINK}"
 # o iOS pergunta "Abrir com meu racha?"
 - extendedWaitUntil:
-    visible: "Abrir|Open|Times sorteados|Sorteio confirmado"
+    visible: "Abrir|Open|Confirmar times|TIMES DEFINIDOS"
     timeout: 20000
 - tapOn:
     text: "Abrir|Open"

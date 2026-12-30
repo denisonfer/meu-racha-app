@@ -28,11 +28,8 @@ import {
   toggleBolinhasChoice,
   type TBolinhasChosen,
 } from "../../utils/bolinhas-choice";
-import {
-  joinNames,
-  sortPersonId,
-  sortPositionText,
-} from "../../utils/sort-view";
+import { joinNames, sortPersonId } from "../../utils/sort-view";
+import { playerPositionText } from "../../utils/today-position";
 import type { TBolinhasChooseProps } from "./bolinhas-choose";
 import { useBolinhasView, type TBolinhasQueueTeam } from "./use-bolinhas-view";
 
@@ -205,7 +202,7 @@ export function useBolinhasScreen() {
         return {
           key: personId,
           name: player.displayName,
-          detail: sortPositionText(player),
+          detail: playerPositionText(player, capacity),
           photoUrl: player.photoUrl,
           overall: cardOverall(cardsQuery.data, player.profileId),
           isChecked,

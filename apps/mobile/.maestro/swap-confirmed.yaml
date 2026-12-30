@@ -3,7 +3,7 @@ name: Trocar confirmados, Partida aberta, Escolher quem vai e rodízio
 ---
 - runFlow: subflows/login-swap-conf.yaml
 - extendedWaitUntil:
-    visible: "Sorteio confirmado"
+    visible: "TIMES DEFINIDOS"
     timeout: 20000
 - takeScreenshot: 10-times-confirmados
 
@@ -51,7 +51,7 @@ name: Trocar confirmados, Partida aberta, Escolher quem vai e rodízio
 - takeScreenshot: 15-rodape-avulso
 - tapOn: "Confirmar troca"
 - extendedWaitUntil:
-    visible: "Sorteio confirmado"
+    visible: "TIMES DEFINIDOS"
     timeout: 15000
 
 # rodízio: 1º e 3º da fila, sem Aviso

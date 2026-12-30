@@ -78,3 +78,42 @@ describe("buildTeamCards por subdivisão", () => {
     ).toBe(null);
   });
 });
+
+describe("buildTeamCards com posição de hoje", () => {
+  const moved: TSortPlayer = {
+    ...player("Ana", "RIGHT_BACK"),
+    secondaryPosition: "MIDFIELDER",
+    todayPosition: "MIDFIELDER",
+    todayLayer: "DEFENSIVE_MID",
+  };
+  const kept = player("Bia", "CENTER_BACK");
+  const keptIds = new Set(["Bia"]);
+
+  test("24: joga no grupo da posição nova, com só hoje no lugar das posições", () => {
+    const [card] = buildTeamCards(
+      [team([moved, kept])],
+      8,
+      noAction,
+      undefined,
+      keptIds
+    );
+    expect(
+      card?.playerGroups?.map((group) => [
+        group.title,
+        group.players.map((item) => [item.detail, item.isToday]),
+      ])
+    ).toEqual([
+      ["Zagueiros · 1", [["Mantido na posição", true]]],
+      ["Volantes · 1", [["Volante só hoje", true]]],
+    ]);
+    expect(card?.players[0]?.accessibilityLabel).toContain("Volante só hoje");
+  });
+
+  test("35: nos Times confirmados todos veem só hoje, e ninguém mantido", () => {
+    const [card] = buildTeamCards([team([moved, kept])], 8, noAction);
+    expect(card?.players.map((item) => item.detail)).toEqual([
+      "Volante só hoje",
+      "DEF",
+    ]);
+  });
+});

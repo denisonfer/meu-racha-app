@@ -8,6 +8,7 @@ import {
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import type { TAttendanceList, TAttendancePerson } from "../racha-types";
+import { eventSortProposalKey } from "./event-sort-proposal-key";
 
 // o cliente real lê o .env e o react-native; aqui nada vai à rede
 mock.module("@/lib/supabase", () => ({ supabase: {} }));
@@ -115,7 +116,8 @@ function spyInvalidate(qc: QueryClient) {
     calls.push(f.queryKey);
     return new Promise<void>(() => {}); // recarga pendente para sempre
   }) as typeof qc.invalidateQueries;
-  return () => calls.filter((k) => k.join() === listKey.join()).length;
+  return (key: readonly unknown[] = listKey) =>
+    calls.filter((k) => k.join() === key.join()).length;
 }
 
 beforeEach(() => {
@@ -1211,6 +1213,8 @@ describe("confirmar a própria Presença no meio de um check", () => {
     await tick();
     await mine.confirmAttendance(R, E);
     expect(listInvalidations()).toBe(0);
+    // o rascunho do Sorteio é relido mesmo com o check salvando
+    expect(listInvalidations(eventSortProposalKey(R, E))).toBe(1);
     expect(person_(qc, "A").didAttend).toBe(true);
 
     dA.resolve();

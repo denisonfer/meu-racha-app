@@ -17,6 +17,8 @@ type TGroup<TRow> = {
   key: string;
   label: string;
   isPending: boolean;
+  // “sobra 1” ou “falta 1”
+  note: string | null;
   rows: TRow[];
 };
 
@@ -27,6 +29,7 @@ export type TAttendanceListItem<TRow extends { key: string }> =
       key: string;
       spaceBefore: number;
       text: string;
+      note: string | null;
       isPending: boolean;
     }
   | {
@@ -103,6 +106,7 @@ export function buildAttendanceListItems<TRow extends { key: string }>(
           key: `title:${groupKey}`,
           spaceBefore: top,
           text: `${group.label} · ${group.rows.length}`,
+          note: group.note,
           isPending: group.isPending,
         });
       }

@@ -1,85 +1,76 @@
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Text } from "@/ui/components";
+import { NoticeBanner, Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
 import {
-  SORT_CONFIRM_NOTE,
-  SORT_CONFIRM_TEAMS,
+  EVENT_DAY_STALE_TEAMS,
+  EVENT_DAY_STALE_TITLE,
   SORT_GOALKEEPERS_HINT,
   SORT_GOALKEEPERS_TITLE,
   SORT_NOT_PUBLISHED,
-  SORT_PROPOSAL_SUBTITLE,
-  SORT_PROPOSAL_TITLE,
-  SORT_RERUN,
-  SWAP_PLAYERS_HINT,
+  SORT_OUTDATED,
 } from "../utils/racha-messages";
-import { SortBalanceCard } from "./sort-balance-card";
-import { SortFailure } from "./sort-failure";
+import {
+  SortBalanceCard,
+  type TSortBalanceCardProps,
+} from "./sort-balance-card";
 import { SortPage } from "./sort-page";
 import { SortPersonList, type TSortPersonListRow } from "./sort-person-list";
 import { SortTeams, type TSortTeamsProps } from "./sort-teams";
+import {
+  TodayChoicesCard,
+  type TTodayChoicesCardProps,
+} from "./today-choices-card";
+import {
+  TodayPositionCard,
+  type TTodayPositionCardProps,
+} from "./today-position-card";
 
 type TSortProposalViewProps = TSortTeamsProps & {
-  scoreText: string;
-  scoreLabel: string;
-  scoreCaption: string;
-  scoreAccessibilityLabel: string;
+  // avisos da tela, no início da rolagem
+  top: ReactNode;
+  // a lista mudou: os Times ficam só para consulta
+  isStale: boolean;
+  // “5 na linha por Time. Equilíbrio por Estrelas e Posição.”
+  ruleText: string;
+  // null no rascunho desatualizado
+  balance: TSortBalanceCardProps | null;
+  // posições que faltam e quem pode ocupá-las; null sem falta
+  positionCard: TTodayPositionCardProps | null;
+  // o que o Condutor já escolheu; null sem nenhuma
+  choicesCard: TTodayChoicesCardProps | null;
+  // null quando ninguém pode ser marcado
+  swapHint: string | null;
   // “2 trocas”; null sem nenhuma
   swapBadge: string | null;
   goalkeeperRows: TSortPersonListRow[];
-  failureMessage: string | null;
-  isBusy: boolean;
-  isRerunning: boolean;
-  onRerun: () => void;
-  onConfirm: () => void;
 };
 
-/** S2: proposta que só o Condutor vê, com re-sorteio, trocas e confirmação. */
+/** Rascunho que só o Condutor vê, com trocas pelo toque. */
 export const SortProposalView = ({
-  scoreText,
-  scoreLabel,
-  scoreCaption,
-  scoreAccessibilityLabel,
+  top,
+  isStale,
+  ruleText,
+  balance,
+  positionCard,
+  choicesCard,
+  swapHint,
   superWarnings,
   teams,
   swapBadge,
   goalkeeperRows,
-  failureMessage,
-  isBusy,
-  isRerunning,
-  onRerun,
-  onConfirm,
 }: TSortProposalViewProps) => (
-  <SortPage
-    footer={
-      <>
-        <View style={styles.buttons}>
-          <Button
-            title={SORT_RERUN}
-            preset="outline"
-            isLoading={isRerunning}
-            isDisabled={isBusy && !isRerunning}
-            onPress={onRerun}
-            style={styles.button}
-          />
-          <Button
-            title={SORT_CONFIRM_TEAMS}
-            isDisabled={isBusy}
-            onPress={onConfirm}
-            accessibilityHint="Abre a confirmação"
-            style={styles.button}
-          />
-        </View>
-        <Text preset="caption" color="muted" style={styles.note}>
-          {SORT_CONFIRM_NOTE}
-        </Text>
-      </>
-    }
-  >
+  <SortPage footer={null}>
+    {top}
     <View style={styles.titleBlock}>
       <View style={styles.badges}>
-        <View style={styles.badge}>
-          <Text preset="caption" color="action" style={styles.badgeLabel}>
-            {SORT_NOT_PUBLISHED.toUpperCase()}
+        <View style={[styles.badge, isStale && styles.badgeStale]}>
+          <Text
+            preset="caption"
+            color={isStale ? "warning" : "action"}
+            style={styles.badgeLabel}
+          >
+            {(isStale ? SORT_OUTDATED : SORT_NOT_PUBLISHED).toUpperCase()}
           </Text>
         </View>
         {swapBadge ? (
@@ -90,34 +81,44 @@ export const SortProposalView = ({
           </View>
         ) : null}
       </View>
-      <Text preset="h1" accessibilityRole="header">
-        {SORT_PROPOSAL_TITLE}
+      <Text preset="small" color="muted">
+        {ruleText}
       </Text>
-      <Text color="muted">{SORT_PROPOSAL_SUBTITLE}</Text>
     </View>
 
-    <SortBalanceCard
-      scoreText={scoreText}
-      label={scoreLabel}
-      caption={scoreCaption}
-      accessibilityLabel={scoreAccessibilityLabel}
-    />
+    {isStale ? (
+      <NoticeBanner
+        tone="warning"
+        isAlert
+        title={EVENT_DAY_STALE_TITLE}
+        text={EVENT_DAY_STALE_TEAMS}
+      />
+    ) : null}
 
-    <Text preset="small" color="muted">
-      {SWAP_PLAYERS_HINT}
-    </Text>
+    {positionCard ? <TodayPositionCard {...positionCard} /> : null}
+    {choicesCard ? <TodayChoicesCard {...choicesCard} /> : null}
+
+    {balance ? <SortBalanceCard {...balance} /> : null}
+
+    {swapHint ? (
+      <Text preset="small" color="muted">
+        {swapHint}
+      </Text>
+    ) : null}
 
     <SortTeams superWarnings={superWarnings} teams={teams} />
 
     {goalkeeperRows.length > 0 ? (
       <SortPersonList
         title={SORT_GOALKEEPERS_TITLE}
-        hint={goalkeeperRows.length > 1 ? SORT_GOALKEEPERS_HINT : undefined}
+        hint={
+          !isStale && goalkeeperRows.length > 1
+            ? SORT_GOALKEEPERS_HINT
+            : undefined
+        }
         rows={goalkeeperRows}
       />
     ) : null}
-
-    {failureMessage ? <SortFailure message={failureMessage} /> : null}
   </SortPage>
 );
 
@@ -130,8 +131,6 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.actionDisabled,
   },
+  badgeStale: { backgroundColor: theme.colors.warningSurface },
   badgeLabel: { fontFamily: "Manrope-ExtraBold", letterSpacing: 0.6 },
-  buttons: { flexDirection: "row", gap: 10 },
-  button: { flex: 1 },
-  note: { textAlign: "center" },
 });

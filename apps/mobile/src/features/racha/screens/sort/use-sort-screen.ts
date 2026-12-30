@@ -1,10 +1,6 @@
-import {
-  asksPositionDetail,
-  formatEventWhen,
-  formatPlaysAs,
-} from "@meu-racha/domain";
+import { formatEventWhen, type TSortProposal } from "@meu-racha/domain";
 import { router, useLocalSearchParams } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSession } from "@/features/auth";
 import { useToast } from "@/ui/components";
@@ -14,7 +10,11 @@ import type {
   TSortPublishedSection,
 } from "../../components/sort-published-view";
 import type { TSortRowAction } from "../../components/sort-team-card";
-import { useEventAttendance } from "../../hooks/use-event-attendance";
+import {
+  attendanceCheckKey,
+  useEventAttendance,
+} from "../../hooks/use-event-attendance";
+import { sortFailureKey } from "../../hooks/event-sort-proposal-key";
 import { useEventMatch } from "../../hooks/use-event-match";
 import { useEventMatchLive } from "../../hooks/use-event-match-live";
 import { useOpenEvents } from "../../hooks/use-open-events";
@@ -40,15 +40,7 @@ import {
   bolinhasNoteCaption,
   bolinhasNoteTitle,
   conductionLostText,
-  POSITION_DETAIL_BLOCKED,
-  POSITION_DETAIL_COMPLETE,
-  POSITION_DETAIL_PENDING_GROUP,
-  POSITION_DETAIL_SORT_TEXT,
-  positionDetailCompleteLabel,
-  positionDetailPendingTitle,
-  SORT_MARK_ATTENDED_HINT,
   SORT_WAITING_NOT_ATTENDED,
-  sortAttendanceSummary,
   sortBalanceConfirmed,
   SORT_BALANCE_PROPOSAL,
   SORT_GOALKEEPER_QUEUE,
@@ -58,31 +50,35 @@ import {
   SORT_LEAVE_SELF_LABEL,
   SORT_LEFT_DETAIL,
   SORT_RETURN,
-  SORT_ROSTER_CHANGED,
-  SORT_TEAMS_TITLE,
-  SORT_TITLE,
-  sortConductingLine,
   sortFailureMessage,
   sortGoalkeeperQueuePosition,
   sortIncludeLabel,
   sortLeaveOtherLabel,
   sortLeftTitle,
-  sortMissingLinePlayers,
   matchArrivalText,
   sortReturnLabel,
+  sortRuleText,
   sortScoreLabel,
   sortSuperWarningText,
   sortWaitingTitle,
   SWAP_MATCH_OPEN,
+  SWAP_PLAYERS_HINT,
   swapCameFrom,
   swapCountLabel,
   swapNoteTitle,
+  TODAY_FAILED,
+  TODAY_SORTED_AGAIN,
+  TODAY_SWAP_HINT,
 } from "../../utils/racha-messages";
 import { createActionLock } from "../../utils/action-lock";
-import { eventKicker } from "../../utils/racha-labels";
+import {
+  rerunNotice,
+  rerunQuery,
+  type TRerunAction,
+} from "../../utils/rerun-notice";
+import type { TTodayChoiceInput } from "../../utils/today-position";
 import {
   joinNames,
-  sortPendingPeople,
   sortPersonId,
   superWarningNames,
 } from "../../utils/sort-view";
@@ -93,6 +89,7 @@ import {
   type TLatestChange,
   type TSwapPick,
 } from "../../utils/swap-view";
+import type { TTeamsStatus } from "../event-day/event-day-tab";
 import { highlightMoved } from "../bolinhas/bolinhas-highlight";
 import {
   buildGoalkeeperRows,
@@ -100,11 +97,13 @@ import {
   withSwapSelection,
   type TSortLeaveActionFor,
 } from "./build-sort-views";
+import { useTodayPositions } from "./use-today-positions";
 
 // outro aparelho pode confirmar, mudar a lista ou conduzir: sem push, a tela relê
 const REFRESH_MS = 15_000;
 
-type TPending = "sort" | "swap" | null;
+type TPending = "sort" | "swap" | "today" | null;
+type TReadyProposal = Extract<TSortProposal, { state: "ready" }>;
 
 const targetOf = (person: {
   profileId: string | null;
@@ -116,7 +115,16 @@ const targetOf = (person: {
       ? { kind: "guest", guestId: person.guestId }
       : null;
 
-export function useSortScreen() {
+export function useSortScreen({
+  isOffline,
+  hasFooterNow,
+  onSorted,
+}: {
+  isOffline: boolean;
+  // função: a ação pode falhar depois de a pessoa trocar de aba
+  hasFooterNow: () => boolean;
+  onSorted: () => void;
+}) {
   const { id, eventId } = useLocalSearchParams<{
     id: string;
     eventId: string;
@@ -129,7 +137,8 @@ export function useSortScreen() {
   // a carta é só visual aqui: sem ela, a mini mostra 40 e o Sorteio segue
   const cardsQuery = useRachaCards(id);
   const eventsQuery = useOpenEvents(id);
-  const sortQuery = useEventSort(id, eventId);
+  // quem chega pelo Aviso de Times confirmados não pode ver a resposta de antes
+  const sortQuery = useEventSort(id, eventId, { refetchOnMount: "always" });
   const openMatch = useEventMatch(id, eventId).data?.match ?? null;
   // os Times mudam por Bolinhas, Inclusão, Volta e Saída de outro aparelho: o aviso do canal os relê
   useEventMatchLive(id, eventId, { tracksPresence: false });
@@ -150,14 +159,33 @@ export function useSortScreen() {
 
   const [pending, setPending] = useState<TPending>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [failureMessage, setFailureMessage] = useState<string | null>(null);
+  // no cache porque as folhas também falham, e quem mostra é o rodapé daqui
+  const failureKey = sortFailureKey(id, eventId);
+  const { data: failureMessage } = useQuery({
+    queryKey: failureKey,
+    queryFn: async (): Promise<string | null> => null,
+    staleTime: Infinity,
+    gcTime: 0,
+    initialData: null,
+  });
+  const setFailureMessage = (message: string | null) =>
+    void queryClient.setQueryData(failureKey, message);
   // a escolha vale para a versão em que foi feita: rascunho novo, escolha vazia
   const [swapSelection, setSwapSelection] = useState<{
     version: number;
     picks: TSwapPick[];
   } | null>(null);
   // dois toques podem cair antes de o `pending` chegar à tela
-  const [swapLock] = useState(createActionLock);
+  const [actionLock] = useState(createActionLock);
+  // o banco não devolve o rascunho desatualizado: a tela guarda o último que viu
+  const [lastReady, setLastReady] = useState<TReadyProposal | null>(null);
+  const kept =
+    proposal?.state === "ready"
+      ? proposal
+      : proposal?.state === "stale"
+        ? lastReady
+        : null;
+  if (kept !== lastReady) setLastReady(kept);
 
   const { refetch: refetchSort } = sortQuery;
   const { refetch: refetchProposal } = proposalQuery;
@@ -198,26 +226,24 @@ export function useSortScreen() {
     event?.outfieldPerTeam ??
     racha?.rules.outfieldPerTeam ??
     null;
-  // a proposta só traz contagens; quem está pendente sai da Presença, com a camada do banco
-  const asksDetail =
-    outfieldPerTeam !== null && asksPositionDetail(outfieldPerTeam);
-  const attendanceQuery = useEventAttendance(
+  // outro Admin também marca "veio": a contagem e o motivo do rodapé saem da lista
+  const { data: attendance, refetch: refetchAttendance } = useEventAttendance(
     id,
     eventId,
-    isProposalEnabled && asksDetail
+    isProposalEnabled
   );
-
-  const isPendingWatched = isProposalEnabled && asksDetail;
-  const { refetch: refetchAttendance } = attendanceQuery;
-  // completar em outro aparelho também destrava: relê junto com a proposta
   useEffect(() => {
-    if (!isPendingWatched) return;
-    const timer = setInterval(() => void refetchAttendance(), REFRESH_MS);
+    if (!isProposalEnabled) return;
+    const timer = setInterval(() => {
+      // com um check gravando, a leitura traria o valor antigo dele
+      const isSaving =
+        queryClient.isMutating({
+          mutationKey: attendanceCheckKey(id, eventId),
+        }) > 0;
+      if (!isSaving) void refetchAttendance();
+    }, REFRESH_MS);
     return () => clearInterval(timer);
-  }, [refetchAttendance, isPendingWatched]);
-  const pendingPeople = isPendingWatched
-    ? sortPendingPeople(attendanceQuery.data?.people ?? [])
-    : [];
+  }, [refetchAttendance, isProposalEnabled, queryClient, id, eventId]);
   // a nota diz "há N min": o relógio se atualiza de tempos em tempos
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -227,60 +253,135 @@ export function useSortScreen() {
   const when = event ? formatEventWhen(event.startsOn, event.startsAt) : "";
   const place = event?.place ?? racha?.place ?? "";
 
-  const guard = async (action: () => Promise<unknown>) => {
+  const guard = async (
+    action: () => Promise<unknown>,
+    failureText?: string
+  ): Promise<boolean> => {
     setFailureMessage(null);
     try {
       await action();
+      return true;
     } catch (error) {
       const code = error instanceof Error ? error.message : "";
       // confirmado em outro aparelho: relê para abrir os Times publicados
       if (code === "already_confirmed" || code === "event_not_upcoming") {
         void refetchSort();
-        return;
+        return false;
       }
       // o rascunho caiu e a tela já mostra “A lista mudou”
-      if (code === "roster_changed" || code === "proposal_outdated") return;
-      // a Presença daqui pode estar velha: relê para o aviso mostrar os mesmos nomes
-      if (code === "position_detail_pending") void attendanceQuery.refetch();
+      if (code === "roster_changed" || code === "proposal_outdated")
+        return false;
+      // a Presença daqui pode estar velha: relê para mostrar quem está pendente
+      if (code === "position_detail_pending" || code === "not_enough_players")
+        void refetchAttendance();
       if (code === "not_conductor") {
         const events = await eventsQuery.refetch();
         const now = events.data?.find((item) => item.id === eventId);
         showToast(conductionLostText(now?.conductorName ?? null), "danger");
-        return;
+        return false;
       }
-      setFailureMessage(sortFailureMessage(error));
+      const message = failureText ?? sortFailureMessage(error);
+      // o toast já anuncia ao leitor de tela: a mensagem vai para um lugar só
+      if (hasFooterNow()) setFailureMessage(message);
+      else showToast(message, "danger");
+      return false;
     }
+  };
+
+  /** Abre a folha de aviso se a ação desfaz trocas; true quando abriu. */
+  const asksBefore = (
+    action: TRerunAction,
+    choices?: TTodayChoiceInput[]
+  ): boolean => {
+    if (!proposal || !rerunNotice(action, proposal)) return false;
+    setFailureMessage(null);
+    router.push(
+      `/racha/${id}/event/${eventId}/sort-rerun?${rerunQuery(action, proposal, choices)}`
+    );
+    return true;
   };
 
   const sort = async () => {
-    if (pending) return;
-    // re-sortear apaga as trocas, também com o rascunho desatualizado
-    if (proposal && proposal.swapCount > 0) {
-      setFailureMessage(null);
-      router.push(`/racha/${id}/event/${eventId}/sort-rerun`);
-      return;
+    if (pending || !actionLock.acquire()) return;
+    try {
+      // sortear de novo apaga as trocas, também com o rascunho desatualizado
+      if (asksBefore({ kind: "sort" })) return;
+      setPending("sort");
+      const isSorted = await guard(() =>
+        isConductor ? draft.prepareEventSort() : draft.startEventSort()
+      );
+      setPending(null);
+      if (isSorted) onSorted();
+    } finally {
+      actionLock.release();
     }
-    setPending("sort");
-    await guard(() => draft.prepareEventSort());
-    setPending(null);
   };
 
   const readyProposal = proposal?.state === "ready" ? proposal : null;
+
+  const changeToday = async (
+    action: TRerunAction,
+    change: () => Promise<unknown>,
+    choices?: TTodayChoiceInput[]
+  ) => {
+    if (pending || isOffline || !actionLock.acquire()) return;
+    try {
+      if (asksBefore(action, choices)) return;
+      setPending("today");
+      await guard(change, TODAY_FAILED);
+      setPending(null);
+    } finally {
+      actionLock.release();
+    }
+  };
+  const undoToday = async (personId: string) => {
+    const after = await draft.clearTodayPosition(personId);
+    // em Times o resultado já aparece; quem só apaga não muda a versão
+    const isSortedAgain =
+      after.state === "ready" && after.version !== readyProposal?.version;
+    if (isSortedAgain && !hasFooterNow())
+      showToast(TODAY_SORTED_AGAIN, "success");
+  };
+  const today = useTodayPositions({
+    proposal,
+    outfieldPerTeam,
+    people: attendance?.people ?? [],
+    isBusy: pending !== null || isOffline,
+    isApplying: pending === "today",
+    onApply: (choices) => {
+      if (!readyProposal) return;
+      const { version } = readyProposal;
+      void changeToday(
+        { kind: "apply" },
+        () => draft.applyTodayPositions({ version, choices }),
+        choices
+      );
+    },
+    onUndo: (action) =>
+      void changeToday(action, () => undoToday(action.personId)),
+  });
 
   const selectedPicks =
     readyProposal && swapSelection?.version === readyProposal.version
       ? swapSelection.picks
       : [];
 
+  // goleiro marcado só troca com outro goleiro
+  const marked =
+    readyProposal?.considerPosition && selectedPicks[0]?.role === "line"
+      ? selectedPicks[0]
+      : null;
+
   const tapPerson = async (tapped: TSwapPick) => {
-    if (!readyProposal || pending) return;
+    if (!readyProposal || pending || isOffline) return;
     const { version } = readyProposal;
     const [a, b] = tapSwap(selectedPicks, tapped);
     if (!a || !b) {
+      setFailureMessage(null);
       setSwapSelection({ version, picks: a ? [a] : [] });
       return;
     }
-    if (!swapLock.acquire()) return;
+    if (!actionLock.acquire()) return;
     setSwapSelection(null);
     setPending("swap");
     await guard(() =>
@@ -293,7 +394,7 @@ export function useSortScreen() {
         : draft.swapEventSortPlayers({ version, personA: a.id, personB: b.id })
     );
     setPending(null);
-    swapLock.release();
+    actionLock.release();
   };
 
   const runOperation = async (key: string, action: () => Promise<unknown>) => {
@@ -340,7 +441,7 @@ export function useSortScreen() {
       accessibilityLabel: isMe
         ? SORT_LEAVE_SELF_LABEL
         : sortLeaveOtherLabel(person.displayName),
-      isDisabled: busyKey !== null,
+      isDisabled: busyKey !== null || isOffline,
       onPress: () =>
         router.push(
           fieldTeamId
@@ -352,129 +453,67 @@ export function useSortScreen() {
 
   const noLeaveAction: TSortLeaveActionFor = () => null;
 
-  const pendingRows: TSortPersonListRow[] = pendingPeople.map((person) => {
-    const detail = formatPlaysAs(
-      person.playsAs,
-      person.primaryPosition,
-      person.secondaryPosition
-    ).replace(/^Linha · /, "");
-    return {
-      key: `pending:${person.profileId ?? person.guestId}`,
-      name: person.name,
-      photoUrl: person.photoUrl,
-      overall: cardOverall(cardsQuery.data, person.profileId),
-      detail,
-      accessibilityLabel: `${person.name}, ${detail}`,
-      isSelected: false,
-      onPress: null,
-      // Avulso não tem onde completar: a subdivisão dele nasce no cadastro do Evento
-      actions: person.profileId
-        ? [
-            {
-              label: POSITION_DETAIL_COMPLETE,
-              accessibilityLabel: positionDetailCompleteLabel(person.name),
-              isDisabled: pending !== null,
-              onPress: () =>
-                router.push(
-                  `/racha/${id}/position-detail?profileId=${person.profileId}`
-                ),
-            },
-          ]
-        : [],
-    };
-  });
-
-  const buildPrepare = () => {
-    if (!proposal || proposal.state === "ready") return null;
-    const missing = Math.max(0, proposal.minLinePlayers - proposal.lineCount);
-    return {
-      kicker: eventKicker("upcoming", false),
-      when,
-      place,
-      lineCount: proposal.lineCount,
-      goalkeeperCount: proposal.goalkeeperCount,
-      outfieldPerTeam,
-      considerPosition: proposal.considerPosition,
-      attendanceSummary: sortAttendanceSummary(
-        proposal.confirmedCount,
-        proposal.confirmedCount - proposal.notAttendedCount
-      ),
-      // sem "veio" o confirmado não entra; vale avisar mesmo quando já dá para sortear
-      markAttendedText:
-        proposal.notAttendedCount > 0 ? SORT_MARK_ATTENDED_HINT : null,
-      blockedText: !proposal.canSort
-        ? sortMissingLinePlayers(missing)
-        : pendingRows.length > 0
-          ? POSITION_DETAIL_BLOCKED
-          : null,
-      staleText: proposal.state === "stale" ? SORT_ROSTER_CHANGED : null,
-      failureMessage,
-      pendingNotice:
-        pendingRows.length > 0
-          ? {
-              title: positionDetailPendingTitle(pendingRows.length),
-              text: POSITION_DETAIL_SORT_TEXT,
-              listTitle: POSITION_DETAIL_PENDING_GROUP,
-              rows: pendingRows,
-            }
-          : null,
-      isSorting: pending === "sort",
-      onSort: () => void sort(),
-      onOpenAttendance: () =>
-        router.push(`/racha/${id}/event/${eventId}/attendance`),
-    };
-  };
-
   const buildProposal = () => {
-    if (!readyProposal) return null;
+    if (!kept) return null;
+    const isStale = readyProposal === null;
     const swap = {
-      candidates: swapCandidates(
-        readyProposal.teams,
-        readyProposal.goalkeeperQueue
-      ),
+      candidates: isStale
+        ? []
+        : swapCandidates(kept.teams, kept.goalkeeperQueue),
       selected: selectedPicks,
-      isDisabled: pending !== null,
+      isDisabled: pending !== null || isOffline,
       onTap: (pick: TSwapPick) => void tapPerson(pick),
     };
-    const warnings = superWarningNames(
-      readyProposal.superWarning,
-      readyProposal.teams
-    ).map((names) => sortSuperWarningText(joinNames(names)));
+    const warnings = superWarningNames(kept.superWarning, kept.teams).map(
+      (names) => sortSuperWarningText(joinNames(names))
+    );
     return {
-      scoreText: `${Math.round(readyProposal.balance.score)}%`,
-      scoreLabel: readyProposal.balance.label,
-      scoreCaption: SORT_BALANCE_PROPOSAL,
-      scoreAccessibilityLabel: `${sortScoreLabel(readyProposal.balance.score, readyProposal.balance.label)}. ${SORT_BALANCE_PROPOSAL}`,
+      isStale,
+      ruleText: sortRuleText(outfieldPerTeam, kept.considerPosition),
+      balance: isStale
+        ? null
+        : {
+            scoreText: `${Math.round(kept.balance.score)}%`,
+            label: kept.balance.label,
+            caption: SORT_BALANCE_PROPOSAL,
+            accessibilityLabel: `${sortScoreLabel(kept.balance.score, kept.balance.label)}. ${SORT_BALANCE_PROPOSAL}`,
+          },
+      positionCard: today.positionCard,
+      choicesCard: today.choicesCard,
+      swapHint: isStale
+        ? null
+        : kept.considerPosition
+          ? TODAY_SWAP_HINT
+          : SWAP_PLAYERS_HINT,
       superWarnings: warnings,
       swapBadge:
-        readyProposal.swapCount > 0
-          ? swapCountLabel(readyProposal.swapCount)
-          : null,
+        !isStale && kept.swapCount > 0 ? swapCountLabel(kept.swapCount) : null,
       teams: withSwapSelection(
         highlightMoved(
           buildTeamCards(
-            readyProposal.teams,
+            kept.teams,
             outfieldPerTeam,
             noLeaveAction,
-            cardsQuery.data
+            cardsQuery.data,
+            new Set(
+              kept.considerPosition
+                ? kept.todayChoices.flatMap((choice) =>
+                    choice.isPrimary ? [choice.personId] : []
+                  )
+                : []
+            )
           ),
-          readyProposal.swapped,
+          kept.swapped,
           swapCameFrom
         ),
         swap
       ),
       goalkeeperRows: buildGoalkeeperRows(
-        readyProposal.teams,
-        readyProposal.goalkeeperQueue,
+        kept.teams,
+        kept.goalkeeperQueue,
         swap,
         cardsQuery.data
       ),
-      failureMessage,
-      isBusy: pending !== null,
-      isRerunning: pending === "sort",
-      onRerun: () => void sort(),
-      onConfirm: () =>
-        router.push(`/racha/${id}/event/${eventId}/sort-confirm`),
     };
   };
 
@@ -507,7 +546,7 @@ export function useSortScreen() {
   const buildPublished = () => {
     if (!published) return null;
     const { viewer } = published;
-    const isBusy = busyKey !== null;
+    const isBusy = busyKey !== null || isOffline;
     const balanceCaption = sortBalanceConfirmed(published.swapCount);
     const latest = latestChange(published.lastSwap, published.lastBolinhas);
     const destination = matchArrivalText(
@@ -646,11 +685,7 @@ export function useSortScreen() {
         latest?.kind === "bolinhas" ? bolinhasCameFrom : swapCameFrom
       ),
       sections,
-      failureMessage: null,
-      onInclude: viewer.canInclude
-        ? () => router.push(`/racha/${id}/event/${eventId}/sort-include`)
-        : null,
-      onOpenMatch: () => router.push(`/racha/${id}/event/${eventId}/match`),
+      isOffline,
       onOpenBolinhas: isConductor
         ? () => router.push(`/racha/${id}/event/${eventId}/bolinhas`)
         : null,
@@ -670,28 +705,67 @@ export function useSortScreen() {
     };
   };
 
-  const prepare = buildPrepare();
-  const proposalView = buildProposal();
-  const publishedView = buildPublished();
+  // a resposta guardada pode ser de antes de os Times saírem: espera a nova
+  const isRecheckingSort =
+    sortQuery.isFetching && !sortQuery.isFetchedAfterMount;
+  const hasDraft = proposal?.state === "ready" || proposal?.state === "stale";
+  const status: TTeamsStatus =
+    published || hasDraft
+      ? "shown"
+      : loadError
+        ? "error"
+        : isLoading || isRecheckingSort
+          ? "loading"
+          : "none";
 
   return {
-    title: published ? SORT_TEAMS_TITLE : SORT_TITLE,
-    isLoading,
-    loadErrorText: loadError ? sortFailureMessage(loadError) : null,
-    isRetrying:
-      eventsQuery.isRefetching ||
-      sortQuery.isRefetching ||
-      proposalQuery.isRefetching,
-    retry,
-    prepare,
-    proposal: proposalView,
-    published: publishedView,
-    // sem Sorteio e sem condução: quem não conduz espera
-    notReadyText:
-      !prepare && !proposalView && !publishedView
-        ? event?.conductorName && event.conductorId !== userId
-          ? sortConductingLine(event.conductorName)
-          : null
-        : null,
+    status,
+    // o que o rodapé precisa saber; null enquanto não dá para saber
+    footerTeams: published
+      ? ("published" as const)
+      : status === "loading" || status === "error"
+        ? null
+        : (proposal?.state ?? ("none" as const)),
+    draftVersion: readyProposal?.version ?? null,
+    isDraftFresh: readyProposal !== null && readyProposal.swapCount === 0,
+    canInclude: published?.viewer.canInclude ?? false,
+    isBusy: pending !== null,
+    isSorting: pending === "sort",
+    failureMessage,
+    marked: marked?.name ?? null,
+    unmark: () => {
+      setFailureMessage(null);
+      setSwapSelection(null);
+    },
+    changePosition: () => {
+      if (!readyProposal || !marked) return;
+      setFailureMessage(null);
+      router.push(
+        `/racha/${id}/event/${eventId}/today-position?version=${readyProposal.version}&person=${marked.id}`
+      );
+    },
+    listToday: today.list,
+    sort: () => void sort(),
+    openConfirm: () => {
+      setFailureMessage(null);
+      router.push(`/racha/${id}/event/${eventId}/sort-confirm`);
+    },
+    openInclude: () =>
+      router.push(`/racha/${id}/event/${eventId}/sort-include`),
+    openMatch: () => router.push(`/racha/${id}/event/${eventId}/match`),
+    view: {
+      isLoading: status === "loading",
+      loadErrorText:
+        status === "error" && loadError ? sortFailureMessage(loadError) : null,
+      isRetrying:
+        eventsQuery.isRefetching ||
+        sortQuery.isRefetching ||
+        proposalQuery.isRefetching,
+      retry,
+      published: buildPublished(),
+      proposal: buildProposal(),
+      // desatualizado e sem a cópia: a pessoa saiu da tela ou reabriu o app
+      isDraftGone: proposal?.state === "stale" && kept === null,
+    },
   };
 }

@@ -1,17 +1,6 @@
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
-import {
-  Button,
-  EmptyState,
-  NoticeBanner,
-  Screen,
-  Text,
-} from "@/ui/components";
+import type { ReactNode } from "react";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Button, NoticeBanner, Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
 import { PaymentCard } from "./payment-card";
 import { PresenceNudgeCard } from "./presence-nudge-card";
@@ -21,22 +10,26 @@ import { AttendanceRow } from "../../components/attendance-row";
 import {
   ATTENDANCE_ADD_GUEST,
   ATTENDANCE_EMPTY,
-  ATTENDANCE_EVENT_GONE_ACTION,
-  ATTENDANCE_EVENT_GONE_TEXT,
-  ATTENDANCE_EVENT_GONE_TITLE,
   ATTENDANCE_QUEUE_PAY_NOTE,
 } from "../../utils/racha-messages";
-import { useAttendanceScreen } from "./use-attendance-screen";
+import { useIsLargeText } from "../../hooks/use-is-large-text";
+import type { useAttendanceScreen } from "./use-attendance-screen";
 
-type TItem = ReturnType<typeof useAttendanceScreen>["listItems"][number];
+type TAttendance = ReturnType<typeof useAttendanceScreen>;
+type TItem = TAttendance["listItems"][number];
 
-export const AttendanceScreen = () => {
+type TAttendanceTabProps = {
+  // avisos da tela, no início da rolagem
+  top: ReactNode;
+  attendance: TAttendance & { summary: NonNullable<TAttendance["summary"]> };
+};
+
+/** A Lista do Evento: "veio", pagamento, Avulsos, Lista de espera e Cancelados. */
+export const AttendanceTab = ({ top, attendance }: TAttendanceTabProps) => {
   const {
-    isLoading,
-    isError,
-    isMissingEvent,
     summary,
     eventIsPaid,
+    isOffline,
     canAddGuest,
     presentPayersText,
     myCreditText,
@@ -54,51 +47,11 @@ export const AttendanceScreen = () => {
     rowHandlers,
     toggleCancelled,
     openGuest,
-    backToRacha,
-    retry,
-    isRetrying,
-  } = useAttendanceScreen();
-
-  if (isMissingEvent) {
-    return (
-      <Screen title="Presença" canGoBack>
-        <EmptyState
-          title={ATTENDANCE_EVENT_GONE_TITLE}
-          text={ATTENDANCE_EVENT_GONE_TEXT}
-          actionLabel={ATTENDANCE_EVENT_GONE_ACTION}
-          onAction={backToRacha}
-        />
-      </Screen>
-    );
-  }
-
-  if (isLoading) {
-    return (
-      <Screen title="Presença" canGoBack>
-        <ActivityIndicator
-          color={theme.colors.foreground}
-          accessibilityLabel="Carregando presença"
-        />
-      </Screen>
-    );
-  }
-
-  if (isError || !summary) {
-    return (
-      <Screen title="Presença" canGoBack>
-        <EmptyState
-          title="Não deu pra abrir a presença"
-          text="Confira a internet e tente de novo."
-          actionLabel="Tentar de novo"
-          onAction={retry}
-          isLoading={isRetrying}
-        />
-      </Screen>
-    );
-  }
+  } = attendance;
 
   const header = (
     <View style={styles.header}>
+      {top}
       <View style={styles.summary}>
         <Text preset="small" color="muted" style={styles.bold}>
           {summary.top}
@@ -139,6 +92,7 @@ export const AttendanceScreen = () => {
           preset={myAttendance.preset}
           onPress={myAttendance.onPress}
           isLoading={myAttendance.isLoading}
+          isDisabled={isOffline}
           accessibilityLabel={myAttendance.title}
         />
       ) : null}
@@ -165,17 +119,9 @@ export const AttendanceScreen = () => {
       ) : null}
 
       {sortNotice ? (
-        <View style={styles.sortNotice}>
-          <Text preset="small" color="muted">
-            {sortNotice.text}
-          </Text>
-          <Button
-            title={sortNotice.actionLabel}
-            preset="secondary"
-            onPress={sortNotice.onPress}
-            accessibilityLabel={sortNotice.actionLabel}
-          />
-        </View>
+        <Text preset="small" color="muted" accessibilityLiveRegion="polite">
+          {sortNotice}
+        </Text>
       ) : null}
 
       <View style={styles.sectionHead}>
@@ -183,7 +129,10 @@ export const AttendanceScreen = () => {
         {canAddGuest ? (
           <Pressable
             onPress={openGuest}
+            disabled={isOffline}
             accessibilityRole="button"
+            accessibilityState={{ disabled: isOffline }}
+            style={isOffline && styles.blocked}
             accessibilityLabel={ATTENDANCE_ADD_GUEST}
           >
             <Text preset="small" color="action" style={styles.bold}>
@@ -201,11 +150,13 @@ export const AttendanceScreen = () => {
     </View>
   );
 
+  const isLargeText = useIsLargeText();
   const renderItem = ({ item }: { item: TItem }) => {
     const spacing = { marginTop: item.spaceBefore };
     switch (item.type) {
       case "colHead":
-        return (
+        // em texto grande cada check leva o próprio rótulo
+        return isLargeText ? null : (
           <View style={[styles.colHead, spacing]}>
             <Text preset="caption" color="muted" style={styles.colLabel}>
               VEIO
@@ -225,6 +176,11 @@ export const AttendanceScreen = () => {
             style={[styles.groupTitle, spacing]}
           >
             {item.text}
+            {item.note ? (
+              <Text preset="small" color="warning" style={styles.groupNote}>
+                {`  ${item.note}`}
+              </Text>
+            ) : null}
           </Text>
         );
       case "row": {
@@ -273,26 +229,22 @@ export const AttendanceScreen = () => {
     }
   };
 
-  // lista virtualizada: não pode morar dentro do ScrollView do Screen
   return (
-    <Screen title="Presença" canGoBack>
-      <FlatList
-        data={listItems}
-        keyExtractor={(item) => item.key}
-        renderItem={renderItem}
-        ListHeaderComponent={header}
-        ListFooterComponent={
-          <View style={{ height: theme.space[24] + listTail }} />
-        }
-        showsVerticalScrollIndicator={false}
-      />
-    </Screen>
+    <FlatList
+      data={listItems}
+      keyExtractor={(item) => item.key}
+      renderItem={renderItem}
+      ListHeaderComponent={header}
+      ListFooterComponent={
+        <View style={{ height: theme.space[24] + listTail }} />
+      }
+      showsVerticalScrollIndicator={false}
+    />
   );
 };
 
 const styles = StyleSheet.create({
   header: { gap: 12 },
-  sortNotice: { gap: 8 },
   summary: {
     gap: 4,
     padding: theme.space[16],
@@ -341,6 +293,7 @@ const styles = StyleSheet.create({
     fontFamily: "Manrope-ExtraBold",
     letterSpacing: 0.4,
   },
+  groupNote: { fontFamily: "Manrope-Bold" },
   groupTitle: {
     paddingTop: 8,
     paddingBottom: 6,
@@ -360,6 +313,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: theme.colors.divider,
   },
+  blocked: { opacity: 0.5 },
   empty: { marginBottom: 12 },
   note: { lineHeight: 17 },
   cancelledToggle: { alignSelf: "flex-start" },

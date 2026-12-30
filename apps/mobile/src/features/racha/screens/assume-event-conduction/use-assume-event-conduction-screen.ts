@@ -36,9 +36,7 @@ export function useAssumeEventConductionScreen() {
     try {
       await assumeEventConduction(eventId);
       if (isUpcoming) {
-        router.dismissTo(`/racha/${id}`);
-        // assumir a preparação do Sorteio leva direto a ele; o voltar cai na home
-        router.push(`/racha/${id}/event/${eventId}/sort`);
+        router.dismissTo(`/racha/${id}/event/${eventId}/attendance?tab=lista`);
         return;
       }
       // volta para quem abriu a folha: a Partida já mostra o retrato novo

@@ -19,6 +19,7 @@ import {
   withAttended,
   withPaid,
 } from "../utils/attendance-optimistic";
+import { eventSortProposalKey } from "./event-sort-proposal-key";
 import { myRachaEventsKey } from "./use-my-racha-events";
 import { openEventsKey } from "./use-open-events";
 import { presenceNudgeKey } from "./use-presence-nudge";
@@ -45,6 +46,10 @@ function invalidateAttendanceQueries(
   }
   void queryClient.invalidateQueries({
     queryKey: presenceNudgeKey(rachaId, eventId),
+  });
+  // "veio", Avulso ou Presença mudam a lista: o rascunho pode deixar de valer
+  void queryClient.invalidateQueries({
+    queryKey: eventSortProposalKey(rachaId, eventId),
   });
 }
 

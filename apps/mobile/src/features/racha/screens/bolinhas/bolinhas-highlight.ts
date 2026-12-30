@@ -20,12 +20,13 @@ export function highlightMoved(
     ) {
       return person;
     }
-    const detail = detailOf(found.fromTeamNumber);
+    const cameFrom = detailOf(found.fromTeamNumber);
     return {
       ...person,
       isHighlighted: true,
-      detail,
-      accessibilityLabel: `${person.accessibilityLabel}, ${detail}`,
+      // a posição só de hoje continua à vista em quem trocou de Time
+      detail: person.isToday ? `${person.detail} · ${cameFrom}` : cameFrom,
+      accessibilityLabel: `${person.accessibilityLabel}, ${cameFrom}`,
     };
   });
 }

@@ -35,7 +35,9 @@ import { brasiliaNow } from "../../utils/brasilia-now";
 import { eventKicker } from "../../utils/racha-labels";
 import { busyKeyOf, isRowBusy } from "../../utils/attendance-busy";
 import { isPaidLocked } from "../../utils/attendance-paid-lock";
+import { isNetworkError } from "../../utils/watch-offline";
 import { paymentView } from "../../utils/payment-view";
+import { sortRosterCounts } from "../../utils/sort-view";
 import { showsPresenceNudge } from "../../utils/presence-nudge";
 import {
   ACTION_FAILED,
@@ -68,12 +70,18 @@ import {
   POSITION_DETAIL_COMPLETE,
   POSITION_DETAIL_PRESENCE_TEXT,
   POSITION_DETAIL_SELF_TITLE,
+  positionDetailCompleteLabel,
   positionDetailPendingTitle,
   positionDetailSelfText,
   SORT_LEFT_ATTENDANCE_NOTE,
-  SORT_VIEW_TEAMS,
   SORT_WAITING_TITLE,
+  TODAY_KEPT,
+  TODAY_UNDO,
+  todayOnlyText,
+  todayUndoLabel,
 } from "../../utils/racha-messages";
+import type { TTodayPosition } from "../../utils/today-position";
+import type { TListToday } from "../sort/use-today-positions";
 
 // a regra pura mora em utils (testável sem React Native); sai daqui por pedido da spec
 export { isPaidLocked };
@@ -136,7 +144,14 @@ type TRowHandlers = {
   actions: TRowAction[];
 };
 
-export function useAttendanceScreen() {
+export function useAttendanceScreen({
+  isOffline,
+  today,
+}: {
+  isOffline: boolean;
+  // posições de hoje do rascunho; null para quem não conduz
+  today: TListToday | null;
+}) {
   const { id, eventId } = useLocalSearchParams<{
     id: string;
     eventId: string;
@@ -178,8 +193,9 @@ export function useAttendanceScreen() {
     eventsIdle &&
     eventsQuery.isSuccess &&
     event === undefined &&
-    attendanceQuery.isFetched &&
-    !attendanceQuery.isSuccess;
+    // sem conexão não prova que sumiu: o encerrado também sai da lista aberta
+    attendanceQuery.isError &&
+    !isNetworkError(attendanceQuery.error);
 
   const isAdmin =
     racha != null && (racha.role === "OWNER" || racha.role === "ADMIN");
@@ -216,6 +232,22 @@ export function useAttendanceScreen() {
     total: confirmed.length,
   });
 
+  // confirmado, a de hoje vem na própria Presença, e todos veem
+  const todayOf = (person: TAttendancePerson): TTodayPosition | null => {
+    if (!sortConfirmed)
+      return (
+        today?.byPerson.get(person.profileId ?? person.guestId ?? "") ?? null
+      );
+    return person.todayPosition && person.todayLayer
+      ? {
+          position: person.todayPosition,
+          layer: person.todayLayer,
+          isPrimary: false,
+          isChoice: false,
+        }
+      : null;
+  };
+
   const runCheck = async (key: string, action: () => Promise<void>) => {
     setBusyKeys((keys) => new Set(keys).add(key));
     try {
@@ -240,6 +272,33 @@ export function useAttendanceScreen() {
     section: TAttendanceSection
   ): TRowAction[] => {
     const actions: TRowAction[] = [];
+
+    // Avulso não tem onde completar: a subdivisão dele nasce no cadastro do Evento
+    if (
+      isAdmin &&
+      asksPending &&
+      !isFinished &&
+      section === "confirmed" &&
+      person.profileId &&
+      isLayerPending(person)
+    ) {
+      const profileId = person.profileId;
+      actions.push({
+        label: POSITION_DETAIL_COMPLETE,
+        accessibilityLabel: positionDetailCompleteLabel(person.name),
+        onPress: () =>
+          router.push(`/racha/${id}/position-detail?profileId=${profileId}`),
+      });
+    }
+
+    const personId = person.profileId ?? person.guestId;
+    if (today && personId && todayOf(person)?.isChoice) {
+      actions.push({
+        label: TODAY_UNDO,
+        accessibilityLabel: todayUndoLabel(person.name),
+        onPress: () => today.undo(personId),
+      });
+    }
 
     // só o Dono recebe o id do comprovante; o Admin não tem ação aqui
     if (
@@ -364,6 +423,12 @@ export function useAttendanceScreen() {
         ? `guest:${person.guestId}`
         : `member:${person.profileId}`;
     const onOpen = memberOpenPress(person);
+    const todayPosition = todayOf(person);
+    const todayText = !todayPosition
+      ? null
+      : todayPosition.isPrimary
+        ? TODAY_KEPT
+        : todayOnlyText(todayPosition.layer, outfieldPerTeam ?? 0);
 
     const handlers: TRowHandlers = {
       onOpen,
@@ -401,7 +466,8 @@ export function useAttendanceScreen() {
           : person.isMonthlyPass
             ? ("monthly" as const)
             : null,
-      positionText: formatPosition(person),
+      positionText: todayText ?? formatPosition(person),
+      isToday: todayText !== null,
       paymentNote: withAwaitingOwner(
         person.paymentNote ??
           (isExemptPaid ? ATTENDANCE_EXEMPT_PAID : null) ??
@@ -430,8 +496,13 @@ export function useAttendanceScreen() {
           : undefined,
       isAttendedDisabled: false,
       isPaidDisabled: false,
-      isChecksBusy: isRowBusy(busyKeys, person),
-      accessibilityLabel: person.name,
+      isChecksBusy:
+        isOffline ||
+        isRowBusy(busyKeys, person) ||
+        (!!todayPosition?.isChoice && !!today?.isBusy),
+      accessibilityLabel: todayText
+        ? `${person.name}, ${todayText}`
+        : person.name,
       actions:
         actions.length > 0
           ? actions.map(({ label, accessibilityLabel }) => ({
@@ -453,11 +524,25 @@ export function useAttendanceScreen() {
       ...person,
       id: person.profileId ?? person.guestId ?? "",
       displayName: person.name,
+      today: todayOf(person),
     }));
-    const groups = groupAttendance(forGroup, { isLayered, sortConfirmed });
-    return groups.map((group) => ({
+    const groups = groupAttendance(forGroup, {
+      isLayered,
+      sortConfirmed,
+      gaps: section === "confirmed" && !sortConfirmed ? today?.gaps : null,
+    });
+    const ordered =
+      section === "confirmed" && asksPending
+        ? // quem trava o Sorteio aparece primeiro
+          [
+            ...groups.filter((group) => group.key === "PENDING"),
+            ...groups.filter((group) => group.key !== "PENDING"),
+          ]
+        : groups;
+    return ordered.map((group) => ({
       key: group.key,
       label: group.label,
+      note: group.note,
       isPending: asksPending && group.key === "PENDING",
       // o agrupamento ordena por nome; nos Confirmados vale a chegada
       rows: (section === "confirmed"
@@ -605,9 +690,10 @@ export function useAttendanceScreen() {
   const isError =
     !isLoading &&
     !isMissingEvent &&
-    (eventsQuery.isError ||
-      attendanceQuery.isError ||
-      (!!rachaError && !isNoAccess));
+    // com a lista na tela, uma releitura que falha não apaga o que já se vê
+    ((eventsQuery.isError && !eventsQuery.data) ||
+      (attendanceQuery.isError && !attendance) ||
+      (!!rachaError && !racha && !isNoAccess));
 
   return {
     isLoading,
@@ -630,7 +716,12 @@ export function useAttendanceScreen() {
           }
         : null,
     isAdmin,
+    isUpcoming: event?.status === "upcoming",
+    rosterCounts: sortRosterCounts(people),
+    isSortConfirmed: attendance?.sortConfirmed ?? null,
+    refreshAttendance: attendanceQuery.refetch,
     eventIsPaid,
+    isOffline,
     canAddGuest: isAdmin && !isFinished && !sortConfirmed,
     presentPayersText:
       isAdmin && (event?.isPaid || (isFinished && racha?.isPaid))
@@ -693,13 +784,7 @@ export function useAttendanceScreen() {
             onPress: () => router.push(`/racha/${id}/event/${eventId}/nudge`),
           }
         : null,
-    sortNotice: sortConfirmed
-      ? {
-          text: SORT_LEFT_ATTENDANCE_NOTE,
-          actionLabel: SORT_VIEW_TEAMS,
-          onPress: () => router.push(`/racha/${id}/event/${eventId}/sort`),
-        }
-      : null,
+    sortNotice: sortConfirmed ? SORT_LEFT_ATTENDANCE_NOTE : null,
     selfPositionNotice:
       isMePending && outfieldPerTeam !== null
         ? {

@@ -453,8 +453,9 @@ export function useMatchScreen() {
               : bolinhasReminderTitleMany(incompleteNext.map((t) => t.number)),
           text: BOLINHAS_REMINDER_TEXT,
           actionLabel: BOLINHAS_REMINDER_ACTION,
-          // leva à tela de Times, não direto às Bolinhas
-          onAction: () => router.push(`/racha/${id}/event/${eventId}/sort`),
+          // leva à aba Times, não direto às Bolinhas
+          onAction: () =>
+            router.push(`/racha/${id}/event/${eventId}/attendance?tab=times`),
         }
       : null;
 

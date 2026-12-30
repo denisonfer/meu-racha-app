@@ -1,78 +1,97 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { router, useLocalSearchParams, useNavigation } from "expo-router";
-import { useEffect, useState } from "react";
-import { useBottomSheetClose, useToast } from "@/ui/components";
+import { useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { useToast } from "@/ui/components";
 import { eventAttendanceKey } from "../../hooks/use-event-attendance";
-import { eventSortKey } from "../../hooks/use-event-sort";
 import {
   useEventSortDraft,
   useEventSortProposal,
 } from "../../hooks/use-event-sort-proposal";
-import { openEventsKey } from "../../hooks/use-open-events";
-import { sortFailureMessage, sortRerunText } from "../../utils/racha-messages";
+import { useSheetNavigation } from "../../hooks/use-sheet-navigation";
+import { useSortSheetExit } from "../../hooks/use-sort-sheet-exit";
+import { sortFailureMessage } from "../../utils/racha-messages";
+import { rerunNotice, type TRerunAction } from "../../utils/rerun-notice";
+import { parseChoices } from "../../utils/today-position";
 
+/** Confirma o que sorteia por cima das trocas: de novo, posição de hoje ou Desfazer. */
 export function useRerunSortScreen() {
-  const { id, eventId } = useLocalSearchParams<{
+  const params = useLocalSearchParams<{
     id: string;
     eventId: string;
+    action?: string;
+    version?: string;
+    choices?: string;
+    person?: string;
   }>();
-  const proposalQuery = useEventSortProposal(id, eventId, true);
-  const { prepareEventSort } = useEventSortDraft(id, eventId);
+  const { id, eventId } = params;
+  const proposal = useEventSortProposal(id, eventId, true).data;
+  const draft = useEventSortDraft(id, eventId);
   const queryClient = useQueryClient();
-  const navigation = useNavigation();
   const showToast = useToast();
-  const close = useBottomSheetClose();
-  // a contagem zera com a resposta, antes de a folha fechar: o texto guarda a do toque
-  const [rerunCount, setRerunCount] = useState<number | null>(null);
+  const { showTimes, leaveIfOver, leaveOnTodayFailure } = useSortSheetExit(
+    id,
+    eventId
+  );
+  // as trocas zeram com a resposta, antes de a folha fechar: guarda o texto do toque
+  const [runningText, setRunningText] = useState<string | null>(null);
   const [failureMessage, setFailureMessage] = useState<string | null>(null);
 
-  const swapCount = proposalQuery.data?.swapCount ?? 0;
-  const isRerunning = rerunCount !== null;
-  // sem trocas não há o que confirmar
-  const isMissing = !isRerunning && swapCount === 0;
-  useEffect(() => {
-    if (isMissing && navigation.isFocused()) router.back();
-  }, [isMissing, navigation]);
+  const action: TRerunAction =
+    params.action === "apply"
+      ? { kind: "apply" }
+      : params.action === "clear"
+        ? { kind: "clear", personId: params.person ?? "" }
+        : { kind: "sort" };
+  const isOtherVersion =
+    proposal?.state === "ready" && proposal.version !== Number(params.version);
+  const message =
+    runningText ??
+    (proposal && !isOtherVersion ? rerunNotice(action, proposal) : null);
+  const isRerunning = runningText !== null;
+  const { close, isFocused } = useSheetNavigation(message === null);
 
   const rerun = async () => {
-    if (isRerunning) return;
+    if (isRerunning || message === null) return;
     setFailureMessage(null);
-    setRerunCount(swapCount);
+    setRunningText(message);
     try {
-      await prepareEventSort();
-      router.back();
+      if (action.kind === "apply") {
+        await draft.applyTodayPositions({
+          version: Number(params.version),
+          choices: parseChoices(params.choices),
+        });
+      } else if (action.kind === "clear") {
+        await draft.clearTodayPosition(action.personId);
+      } else {
+        await draft.prepareEventSort();
+      }
+      showTimes();
     } catch (error) {
-      const code = error instanceof Error ? error.message : "";
+      if (action.kind !== "sort") {
+        leaveOnTodayFailure(error);
+        return;
+      }
       // a tela de baixo decide o que mostrar: relê o que ela lê
-      if (code === "position_detail_pending") {
+      if (
+        error instanceof Error &&
+        error.message === "position_detail_pending"
+      ) {
         void queryClient.invalidateQueries({
           queryKey: eventAttendanceKey(id, eventId),
         });
       }
-      if (
-        ["already_confirmed", "event_not_upcoming", "not_conductor"].includes(
-          code
-        )
-      ) {
-        void queryClient.invalidateQueries({
-          queryKey: eventSortKey(id, eventId),
-        });
-        void queryClient.invalidateQueries({ queryKey: openEventsKey(id) });
-        showToast(sortFailureMessage(error), "danger");
-        router.back();
-        return;
-      }
-      if (!navigation.isFocused()) {
+      if (leaveIfOver(error)) return;
+      if (!isFocused()) {
         showToast(sortFailureMessage(error), "danger");
         return;
       }
-      setRerunCount(null);
+      setRunningText(null);
       setFailureMessage(sortFailureMessage(error));
     }
   };
 
   return {
-    message: isMissing ? null : sortRerunText(rerunCount ?? swapCount),
+    message,
     isRerunning,
     failureMessage,
     rerun: () => void rerun(),

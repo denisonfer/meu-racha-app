@@ -14,9 +14,12 @@ export type TOptionListOption<V extends string> = {
 
 export type TOptionListProps<V extends string> = {
   options: TOptionListOption<V>[];
-  value: V;
+  // null: nada escolhido ainda
+  value: V | null;
   onChange: (value: V) => void;
   isDisabled?: boolean;
+  // sobre a folha, mais clara: a borda e a segunda linha precisam de mais contraste
+  isOnSheet?: boolean;
 };
 
 // Escolha única com explicação em cada opção — quando o chip não comporta
@@ -26,6 +29,7 @@ export function OptionList<V extends string>({
   value,
   onChange,
   isDisabled = false,
+  isOnSheet = false,
 }: TOptionListProps<V>) {
   return (
     <View style={styles.group} accessibilityRole="radiogroup">
@@ -42,6 +46,7 @@ export function OptionList<V extends string>({
             style={({ pressed }) => [
               styles.row,
               isChecked ? styles.rowChecked : styles.rowUnchecked,
+              isOnSheet && !isChecked && styles.rowOnSheet,
               { opacity: pressed ? 0.8 : 1 },
             ]}
           >
@@ -65,7 +70,7 @@ export function OptionList<V extends string>({
             <View style={styles.texts}>
               <Text style={styles.title}>{option.title}</Text>
               {option.description ? (
-                <Text preset="small" color="muted">
+                <Text preset="small" color={isOnSheet ? "foreground" : "muted"}>
                   {option.description}
                 </Text>
               ) : null}
@@ -104,6 +109,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.divider,
   },
+  rowOnSheet: { borderColor: theme.colors.muted },
   ring: {
     alignItems: "center",
     justifyContent: "center",

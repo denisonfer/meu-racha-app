@@ -2,6 +2,7 @@ import { initialsOf } from "@meu-racha/domain";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Icon, PenaltyCard, PlayerCardMini, Text } from "@/ui/components";
 import { theme } from "@/ui/theme";
+import { useIsLargeText } from "../hooks/use-is-large-text";
 import type { TTerm } from "../utils/racha-messages";
 import type { TSortRowAction } from "./sort-team-card";
 import { TermHelp } from "./term-help";
@@ -66,84 +67,92 @@ export const SortPersonList = ({
   hint,
   helpTerm,
   rows,
-}: TSortPersonListProps) => (
-  <View style={styles.section}>
-    <View style={[styles.titleRow, helpTerm && styles.titleRowHelp]}>
-      <Text preset="h3" accessibilityRole="header">
-        {title}
-      </Text>
-      {helpTerm ? <TermHelp term={helpTerm} /> : null}
-    </View>
-    {hint ? (
-      <Text preset="small" color="muted">
-        {hint}
-      </Text>
-    ) : null}
-    <View style={styles.card}>
-      {rows.map((row, index) => (
-        <View
-          key={row.key}
-          style={[
-            styles.row,
-            index > 0 && styles.divider,
-            row.isDimmed && styles.dimmed,
-          ]}
-        >
-          <Pressable
-            onPress={row.onPress ?? undefined}
-            disabled={row.onPress === null}
-            accessible
-            accessibilityRole={row.onPress ? "button" : undefined}
-            accessibilityLabel={row.accessibilityLabel}
-            accessibilityState={
-              row.onPress ? { selected: row.isSelected } : undefined
-            }
-            style={styles.identity}
+}: TSortPersonListProps) => {
+  const isLargeText = useIsLargeText();
+
+  return (
+    <View style={styles.section}>
+      <View style={[styles.titleRow, helpTerm && styles.titleRowHelp]}>
+        <Text preset="h3" accessibilityRole="header">
+          {title}
+        </Text>
+        {helpTerm ? <TermHelp term={helpTerm} /> : null}
+      </View>
+      {hint ? (
+        <Text preset="small" color="muted">
+          {hint}
+        </Text>
+      ) : null}
+      <View style={styles.card}>
+        {rows.map((row, index) => (
+          <View
+            key={row.key}
+            style={[
+              styles.row,
+              index > 0 && styles.divider,
+              row.isDimmed && styles.dimmed,
+              isLargeText && row.actions.length > 0 && styles.rowStacked,
+            ]}
           >
-            <PlayerCardMini
-              width={44}
-              overall={row.overall}
-              initials={initialsOf(row.name)}
-              photoUri={row.photoUrl}
-            />
-            <View style={styles.info}>
-              <Text style={styles.name} numberOfLines={1}>
-                {row.name}
-              </Text>
-              {row.detail || row.statusMark ? (
-                <View style={styles.detailRow}>
-                  {row.statusMark ? (
-                    <PenaltyCard color={row.statusMark} size="xs" />
-                  ) : null}
-                  {row.detail ? (
-                    <Text
-                      preset="caption"
-                      color={row.statusMark ? "foreground" : "muted"}
-                      style={styles.detail}
-                    >
-                      {row.detail}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
-          </Pressable>
-          {/* por cima, para não brigar com a divisória nem mover a linha */}
-          {row.isSelected ? (
-            <View pointerEvents="none" style={styles.selected} />
-          ) : null}
-          {row.actions.length > 0 ? (
-            <View style={styles.actions}>
-              {row.actions.map((action) => (
-                <RowAction key={action.accessibilityLabel} action={action} />
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ))}
+            <Pressable
+              onPress={row.onPress ?? undefined}
+              disabled={row.onPress === null}
+              accessible
+              accessibilityRole={row.onPress ? "button" : undefined}
+              accessibilityLabel={row.accessibilityLabel}
+              accessibilityState={
+                row.onPress ? { selected: row.isSelected } : undefined
+              }
+              style={[
+                styles.identity,
+                isLargeText && row.actions.length > 0 && styles.identityStacked,
+              ]}
+            >
+              <PlayerCardMini
+                width={44}
+                overall={row.overall}
+                initials={initialsOf(row.name)}
+                photoUri={row.photoUrl}
+              />
+              <View style={styles.info}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {row.name}
+                </Text>
+                {row.detail || row.statusMark ? (
+                  <View style={styles.detailRow}>
+                    {row.statusMark ? (
+                      <PenaltyCard color={row.statusMark} size="xs" />
+                    ) : null}
+                    {row.detail ? (
+                      <Text
+                        preset="caption"
+                        color={row.statusMark ? "foreground" : "muted"}
+                        style={styles.detail}
+                      >
+                        {row.detail}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            </Pressable>
+            {/* por cima, para não brigar com a divisória nem mover a linha */}
+            {row.isSelected ? (
+              <View pointerEvents="none" style={styles.selected} />
+            ) : null}
+            {row.actions.length > 0 ? (
+              <View style={styles.actions}>
+                {row.actions.map((action) => (
+                  <RowAction key={action.accessibilityLabel} action={action} />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ))}
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center" },
@@ -164,6 +173,9 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 8,
   },
+  // em texto grande as ações tomariam a linha toda e o nome sumiria
+  rowStacked: { flexDirection: "column", alignItems: "stretch" },
+  identityStacked: { flex: 0 },
   divider: { borderTopWidth: 1, borderTopColor: theme.colors.divider },
   // a mesma marca do jogador de linha no cartão do Time
   selected: {
@@ -189,7 +201,7 @@ const styles = StyleSheet.create({
   detailRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   detail: { fontFamily: "Manrope-Bold", flexShrink: 1 },
   dimmed: { opacity: 0.55 },
-  actions: { flexDirection: "row", alignItems: "center" },
+  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   action: {
     minHeight: theme.minTouch,
     minWidth: theme.minTouch,

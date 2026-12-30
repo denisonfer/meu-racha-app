@@ -10,7 +10,7 @@ name: Mudar a ordem da fila, ver a nota, iniciar e descartar
       CONF_RACHA: ${QUEUE_RACHA}
       CONF_LINK: ${QUEUE_LINK}
 - extendedWaitUntil:
-    visible: "Sorteio confirmado"
+    visible: "TIMES DEFINIDOS"
     timeout: 20000
 - tapOn: "Ver partida"
 - extendedWaitUntil:

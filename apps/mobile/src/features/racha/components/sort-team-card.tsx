@@ -33,6 +33,8 @@ export type TSortTeamCardPerson = {
   detail: string;
   // quem acabou de chegar ao Time, pelas Bolinhas ou por troca, fica em destaque
   isHighlighted?: boolean;
+  // “Volante só hoje” ou “Mantido na posição”
+  isToday?: boolean;
   stars: number | null;
   isSuperStar: boolean;
   isGoalkeeper: boolean;
@@ -61,7 +63,13 @@ export type TSortTeamCardProps = {
   goalkeeper: TSortTeamCardPerson | null;
 };
 
-const PersonIdentity = ({ person }: { person: TSortTeamCardPerson }) => (
+type TPersonProps = {
+  person: TSortTeamCardPerson;
+  // sobre o fundo de aviso, `muted` não chega a 4,5:1
+  isOnWarning: boolean;
+};
+
+const PersonIdentity = ({ person, isOnWarning }: TPersonProps) => (
   <>
     <PlayerCardMini
       width={44}
@@ -83,7 +91,13 @@ const PersonIdentity = ({ person }: { person: TSortTeamCardPerson }) => (
       {person.detail ? (
         <Text
           preset="caption"
-          color={person.isHighlighted ? "action" : "muted"}
+          color={
+            person.isHighlighted || person.isToday
+              ? "action"
+              : isOnWarning
+                ? "foreground"
+                : "muted"
+          }
           style={styles.detail}
         >
           {person.detail}
@@ -101,7 +115,7 @@ const PersonIdentity = ({ person }: { person: TSortTeamCardPerson }) => (
   </>
 );
 
-const PersonRow = ({ person }: { person: TSortTeamCardPerson }) => (
+const PersonRow = ({ person, isOnWarning }: TPersonProps) => (
   <View
     style={[
       styles.person,
@@ -124,7 +138,7 @@ const PersonRow = ({ person }: { person: TSortTeamCardPerson }) => (
         disabled={person.swap.isDisabled || undefined}
         style={styles.identity}
       >
-        <PersonIdentity person={person} />
+        <PersonIdentity person={person} isOnWarning={isOnWarning} />
       </Pressable>
     ) : (
       <View
@@ -132,7 +146,7 @@ const PersonRow = ({ person }: { person: TSortTeamCardPerson }) => (
         accessibilityLabel={person.accessibilityLabel}
         style={styles.identity}
       >
-        <PersonIdentity person={person} />
+        <PersonIdentity person={person} isOnWarning={isOnWarning} />
       </View>
     )}
     {person.action ? (
@@ -202,20 +216,34 @@ export const SortTeamCard = ({
       </View>
     </View>
     <View style={styles.list}>
-      {goalkeeper ? <PersonRow person={goalkeeper} /> : null}
+      {goalkeeper ? (
+        <PersonRow person={goalkeeper} isOnWarning={isIncomplete} />
+      ) : null}
       {playerGroups
         ? playerGroups.map((group) => (
             <View key={group.key}>
-              <Text preset="small" color="muted" style={styles.groupTitle}>
+              <Text
+                preset="small"
+                color={isIncomplete ? "foreground" : "muted"}
+                style={styles.groupTitle}
+              >
                 {group.title}
               </Text>
               {group.players.map((person) => (
-                <PersonRow key={person.key} person={person} />
+                <PersonRow
+                  key={person.key}
+                  person={person}
+                  isOnWarning={isIncomplete}
+                />
               ))}
             </View>
           ))
         : players.map((person) => (
-            <PersonRow key={person.key} person={person} />
+            <PersonRow
+              key={person.key}
+              person={person}
+              isOnWarning={isIncomplete}
+            />
           ))}
     </View>
     {missingText ? (

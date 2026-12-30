@@ -22,7 +22,6 @@ export type TEventCardAction = {
     | "viewSort"
     | "viewMatch";
   onPress: () => void;
-  isLoading?: boolean;
 };
 
 type TEventCardProps = {
@@ -135,7 +134,6 @@ export const EventCard = ({
               icon={view.icon}
               color={view.color}
               accessibilityLabel={view.label}
-              isLoading={action.isLoading}
               onPress={action.onPress}
             />
           );
@@ -191,7 +189,6 @@ export const EventCard = ({
           key={action.kind}
           title={view.title}
           preset={view.preset}
-          isLoading={action.isLoading}
           onPress={action.onPress}
           accessibilityLabel={view.title}
           accessibilityHint={view.accessibilityHint}

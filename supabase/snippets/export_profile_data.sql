@@ -48,7 +48,10 @@ select jsonb_pretty(jsonb_build_object(
       'situacao', a.status,
       'veio', a.did_attend,
       -- nulo antes do Sorteio confirmado: vale o Onde joga do Racha
-      'onde_jogou', a.event_plays_as
+      'onde_jogou', a.event_plays_as,
+      -- escolha do Condutor, só daquele Evento
+      'posicao_de_hoje', a.today_position,
+      'subdivisao_de_hoje', a.today_position_detail
     ) order by e.starts_on)
     from me join public.event_attendance a on a.profile_id = me.id
     join public.event e on e.id = a.event_id

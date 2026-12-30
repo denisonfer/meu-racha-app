@@ -51,7 +51,7 @@ export function useConfirmSortScreen() {
         queryKey: eventSortKey(id, eventId),
         exact: true,
       });
-      router.dismissTo(`/racha/${id}/event/${eventId}/sort`);
+      router.dismissTo(`/racha/${id}/event/${eventId}/attendance?tab=times`);
     } catch (error) {
       const code = error instanceof Error ? error.message : "";
       if (CLOSES_SHEET.includes(code)) {

@@ -2,6 +2,7 @@ import {
   asksPositionDetail,
   groupInOrder,
   LAYER_GROUPS,
+  usedLayer,
   type TLayerGroupKey,
   type TMemberCard,
   type TSortGoalkeeperQueueEntry,
@@ -21,13 +22,14 @@ import {
   sortGoalkeeperQueuePosition,
   sortMissingToComplete,
   sortTeamTitle,
+  TODAY_KEPT,
 } from "../../utils/racha-messages";
 import {
   missingToComplete,
   sortGoalkeeperEntries,
   sortPersonId,
-  sortPositionText,
 } from "../../utils/sort-view";
+import { playerPositionText } from "../../utils/today-position";
 import { isSwapDimmed, type TSwapPick } from "../../utils/swap-view";
 
 /** Quem pode agir sobre aquela pessoa; null quando o espectador não tem ação. */
@@ -35,18 +37,29 @@ export type TSortLeaveActionFor = (
   person: TSortPerson
 ) => TSortRowAction | null;
 
+type TPlayerViewContext = {
+  outfieldPerTeam: number | null;
+  leaveActionFor: TSortLeaveActionFor;
+  cards: ReadonlyMap<string, TMemberCard> | undefined;
+  // quem o Condutor manteve na principal
+  keptIds: ReadonlySet<string>;
+};
+
 const playerView = (
   player: TSortPlayer,
-  leaveActionFor: TSortLeaveActionFor,
-  cards: ReadonlyMap<string, TMemberCard> | undefined
+  { outfieldPerTeam, leaveActionFor, cards, keptIds }: TPlayerViewContext
 ): TSortTeamCardPerson => {
-  const detail = sortPositionText(player);
+  const isKept = keptIds.has(sortPersonId(player));
+  const detail = isKept
+    ? TODAY_KEPT
+    : playerPositionText(player, outfieldPerTeam);
   return {
     key: sortPersonId(player),
     name: player.displayName,
     photoUrl: player.photoUrl,
     overall: cardOverall(cards, player.profileId),
     detail,
+    isToday: isKept || player.todayLayer !== null,
     stars: player.stars,
     isSuperStar: player.isSuperStar,
     isGoalkeeper: false,
@@ -83,21 +96,15 @@ const playersWord = (count: number) =>
   count === 1 ? "1 jogador" : `${count} jogadores`;
 
 // a ordem do banco (Estrelas) continua dentro de cada camada
-const layerGroups = (
-  players: TSortPlayer[],
-  leaveActionFor: TSortLeaveActionFor,
-  cards: ReadonlyMap<string, TMemberCard> | undefined
-) =>
+const layerGroups = (players: TSortPlayer[], context: TPlayerViewContext) =>
   groupInOrder(
     players,
     LAYER_GROUPS,
-    (player): TLayerGroupKey => player.primaryLayer ?? "PENDING"
+    (player): TLayerGroupKey => usedLayer(player) ?? "PENDING"
   ).map((group) => ({
     key: group.key,
     title: `${group.label} · ${group.members.length}`,
-    players: group.members.map((player) =>
-      playerView(player, leaveActionFor, cards)
-    ),
+    players: group.members.map((player) => playerView(player, context)),
   }));
 
 /** Cartões de Time: a mesma conta para a proposta e para os Times publicados. */
@@ -105,8 +112,10 @@ export function buildTeamCards(
   teams: TSortTeam[],
   outfieldPerTeam: number | null,
   leaveActionFor: TSortLeaveActionFor,
-  cards?: ReadonlyMap<string, TMemberCard>
+  cards?: ReadonlyMap<string, TMemberCard>,
+  keptIds: ReadonlySet<string> = new Set()
 ): TSortTeamsProps["teams"] {
+  const context = { outfieldPerTeam, leaveActionFor, cards, keptIds };
   // Time 3–7 não tem subdivisão: o card segue sem grupos
   const isLayered =
     outfieldPerTeam !== null && asksPositionDetail(outfieldPerTeam);
@@ -138,12 +147,8 @@ export function buildTeamCards(
         isIncomplete,
         missingText: missing > 0 ? sortMissingToComplete(missing) : null,
         headerAccessibilityLabel: header,
-        players: team.players.map((player) =>
-          playerView(player, leaveActionFor, cards)
-        ),
-        playerGroups: isLayered
-          ? layerGroups(team.players, leaveActionFor, cards)
-          : null,
+        players: team.players.map((player) => playerView(player, context)),
+        playerGroups: isLayered ? layerGroups(team.players, context) : null,
         goalkeeper: team.goalkeeper
           ? goalkeeperView(team.goalkeeper, leaveActionFor, cards)
           : null,

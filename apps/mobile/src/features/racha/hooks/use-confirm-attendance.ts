@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { rachaApi } from "../racha-api";
+import { eventSortProposalKey } from "./event-sort-proposal-key";
 import { attendanceCheckKey, eventAttendanceKey } from "./use-event-attendance";
 import { myRachaEventsKey } from "./use-my-racha-events";
 import { openEventsKey } from "./use-open-events";
@@ -26,6 +27,10 @@ export function useConfirmAttendance() {
     void queryClient.invalidateQueries({ queryKey: myRachaEventsKey });
     void queryClient.invalidateQueries({
       queryKey: openEventsKey(vars.rachaId),
+    });
+    // a lista mudou: o rascunho pode deixar de valer
+    void queryClient.invalidateQueries({
+      queryKey: eventSortProposalKey(vars.rachaId, vars.eventId),
     });
     // Com check em andamento a lista fica de fora; o último check recarrega.
     if (
